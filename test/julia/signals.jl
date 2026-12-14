@@ -1,8 +1,8 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
-# Signals a process sends itself end it, or are ignored or caught, without
-# reaching the process that hosts it; signals to process groups and to every
-# process are refused; pipelines end when a reader exits.
+# Signals a Julia process sends itself end it, or are ignored or caught, without
+# reaching the process that hosts it, and a Julia writer sees its reader's exit
+# as EPIPE. test/libuv/signals.c checks the host's side for any module.
 
 using Test
 
@@ -35,19 +35,7 @@ selfkill(sig) = "ccall(:uv_kill, Cint, (Cint, Cint), getpid(), $sig)"
     @test run(ignorestatus(`$julia -e $code`)).exitcode == 6
 end
 
-@testset "Signals to other processes" begin
-    @test ccall(:uv_kill, Cint, (Cint, Cint), 0, 0) == Base.UV_EPERM
-    @test ccall(:uv_kill, Cint, (Cint, Cint), -1, 0) == Base.UV_EPERM
-    p = run(`$julia -e 'sleep(30)'`, wait=false)
-    kill(p)
-    wait(p)
-    @test p.termsignal == Base.SIGTERM
-end
-
-@testset "Pipelines end when the reader exits" begin
-    t0 = time()
-    @test_throws ProcessFailedException run(pipeline(`yes`, `head -n 1`, devnull))
-    @test time() - t0 < 20
+@testset "A Julia writer whose reader exits" begin
     writer = """
         try
             while true
@@ -57,11 +45,9 @@ end
             exit(e isa Base.IOError && e.code == Base.UV_EPIPE ? 4 : 5)
         end
         """
-    for reader in (`head -n 1`, `$julia -e 'readline()'`)
-        procs = run(pipeline(`$julia -e $writer`, reader, devnull), wait=false)
-        @test timedwait(() -> process_exited(procs), 60) === :ok
-        process_exited(procs) || (kill(procs, Base.SIGKILL); wait(procs))
-        @test procs.processes[1].exitcode == 4
-        @test procs.processes[2].exitcode == 0
-    end
+    procs = run(pipeline(`$julia -e $writer`, `head -n 1`, devnull), wait=false)
+    @test timedwait(() -> process_exited(procs), 60) === :ok
+    process_exited(procs) || (kill(procs, Base.SIGKILL); wait(procs))
+    @test procs.processes[1].exitcode == 4
+    @test procs.processes[2].exitcode == 0
 end
