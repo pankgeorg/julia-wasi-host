@@ -91,11 +91,12 @@ fixture targets), t16's SPAWN_FDS_JULIA_CORE block (no build defined it).
 
 Removed measurement modes, which print costs and assert nothing: tasks/depth.jl
 and tasks/switch.jl, signal-exit.py --matrix, and idbfs-check.mjs's fill,
-hydrate, suspend and OPFS steps. mmap.jl's explicit and finalize modes, run
-only by hand before, are now tests.
+hydrate, suspend and OPFS steps. mmap.jl's explicit, finalize and exit modes,
+run only by hand before, are now tests; the last two end with the write-back
+failure reported at exit, status 1.
 
 Still run by hand: profile-heapsnapshot.py (needs a native Julia),
 seed-timers.jl (needs the compiler's seed), the guest-pkgimage identities and
 install checks (need commands linked with their main.c), loop-poll/ir (needs a
-native build), mmap.jl's exit mode, and fs-event-poll.jl with an argument (it
+native build), and fs-event-poll.jl with an argument (it
 then prints its samples without asserting them).

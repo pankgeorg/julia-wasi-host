@@ -26,7 +26,7 @@ The inputs are environment variables; a test needs only some of them:
 | BUILD32, BUILD64 | configured runtime builds without codegen (JULIACODEGEN=none) at that width; the fixtures (test/fixtures.mk) are built from them into WORK/wasm32 and WORK/wasm64 |
 | INSTALL | an installed wasm64 Julia (bin/julia) |
 | JIT_INSTALL | an installed wasm64 Julia with the compiler (WASM_RUNTIME_CODEGEN=1) |
-| JIT_BUILD32, JIT_BUILD64, PRODUCER32, PRODUCER64 | a runtime-codegen build and its IR-only image producer |
+| JIT_BUILD32, JIT_BUILD64, PRODUCER32, PRODUCER64 | a runtime-codegen build and its IR-only image producer, configured by its Make.user (a managed producer under `wasm-bootstrap/` takes its settings from its parent build, so a direct run needs them in a Make.user of its own) |
 | WASI_JULIA_IMAGE | the image emitter (julia-image) of the producer's host build, to link the command with the producer's seed |
 | BROWSER | Chromium, or Firefox if its name says so |
 | LOOP64 | the wasm64 command test/loop-poll/check.sh links (its OUT/wasm64-O2-register) |
