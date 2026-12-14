@@ -46,8 +46,8 @@ and wasm64.
 | REPL Ctrl-D (--julia, --repl-eof) | julia: REPL: Ctrl-D at the prompt after a result | |
 | stack checks (--stack) | julia: recursive calls and parsing on the command and task stacks | |
 | 14 Julia scripts (--julia) | julia: one test per script, same names | below |
-| signals.jl: signals to other processes, pipelines | libuv: uv-signals (EPERM for groups and every process, native and instance pipelines); uv-spawn (killing a child) | the Julia runtime's ignored set, SIGINT and a Julia writer's EPIPE stay |
-| spawn-fds.jl: the first six testsets | libuv: uv-spawn-fds (sparse slots, sockets, bytes already read, file positions, descriptors not passed on, environment), uv-spawn (PATH lookup, ENOENT) | "Julia child processes" stays |
+| signals.jl: signals to other processes | libuv: uv-signals (EPERM for groups and every process); julia: child processes (Base.kill of a child) | the ignored set, SIGINT, and pipelines ending at their reader (ProcessFailedException, EPIPE to a Julia writer from a native and a Julia reader) stay in julia: signals |
+| spawn-fds.jl: a descriptor a child does not pass on | libuv: uv-spawn-fds | the other testsets stay in julia: child descriptors (sparse redirections from IOBuffer and CmdRedirect, PipeServer refused, socket handoff after buffered reads, File on an inherited file, the missing command's IOError, the guest environment through withenv) |
 | signal-watch-term.jl | julia: signal exit of the installed command (raise, observed, SIGTERM) | |
 
 ## The browser suite (run-web-checks.sh, and the cases run alone)

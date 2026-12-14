@@ -1,12 +1,131 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
-using Test
+using Test, Sockets
 
 julia = `$(Base.julia_cmd()) --startup-file=no --color=no`
 
-# The host's side of descriptors passed to children (sparse slots, sockets, files,
-# descriptors not passed on, the environment) is checked for any module by
-# test/libuv/spawn-fds.c and test/libuv/spawn.c.
+# test/libuv/spawn-fds.c and test/libuv/spawn.c check the host's side of passing
+# descriptors for any module; these check Base's: redirections built from IOBuffer,
+# sockets and files, the wrappers a child opens on them, and errors as Base.IOError.
+
+@testset "Inherited child descriptors" begin
+    buf = IOBuffer()
+    run(pipeline(`$julia -e 'println(Base.PipeEndpoint(RawFD(3)), "Hello")'`, 3 => buf))
+    @test String(take!(buf)) == "Hello\n"
+
+    text = "input-test-text"
+    code = """
+        input = Base.open(RawFD(14))
+        output = Base.open(RawFD(15))
+        write(output, input)
+        """
+    cmd = Base.CmdRedirect(Base.CmdRedirect(`$julia -E $code`, IOBuffer(text), 14, true), buf, 15, false)
+    @test read(cmd, String) == string(ncodeunits(text), '\n')
+    @test String(take!(buf)) == text
+
+    mktempdir() do dir
+        path = joinpath(dir, "test.sock")
+        server = Sockets.PipeServer()
+        try
+            bind(server, path)
+            err = try
+                run(`$julia -e 'exit(2)'`, devnull, devnull, stderr, server)
+            catch e
+                e
+            end
+            @test err isa Base.IOError && err.code == Base.UV_ENOTSUP
+            listen(server)
+            client = Sockets.connect(path)
+            accepted = accept(server)
+            try
+                echo = `$julia -e 'io = Base.PipeEndpoint(RawFD(3)); write(io, read(io, UInt8)); close(io)'`
+                child = run(echo, devnull, devnull, stderr, accepted; wait=false)
+                close(accepted)
+                write(client, 0x7f)
+                @test read(client, UInt8) == 0x7f
+                @test success(child)
+            finally
+                close(client)
+                close(accepted)
+            end
+        finally
+            close(server)
+        end
+    end
+end
+
+@testset "A connection the parent has read from" begin
+    mktempdir() do dir
+        path = joinpath(dir, "rest.sock")
+        server = listen(path)
+        client = Sockets.connect(path)
+        accepted = accept(server)
+        try
+            write(client, "A")
+            @test read(accepted, 1) == b"A"
+            write(client, "BC")
+            sleep(0.3)
+            rest = `$julia -e 'print(read(Base.PipeEndpoint(RawFD(3)), String))'`
+            proc = open(Base.CmdRedirect(rest, accepted, 3, true))
+            write(client, "D")
+            close(client)
+            @test read(proc, String) == "BCD"
+            @test success(proc)
+        finally
+            close(client)
+            close(accepted)
+            close(server)
+        end
+    end
+end
+
+@testset "Inherited regular files" begin
+    mktempdir() do dir
+        path = joinpath(dir, "log")
+        open(path, "w") do io
+            write(io, "header\n")
+            flush(io)
+            code = """
+                f = Base.Filesystem.File(RawFD(3))
+                print(position(f))
+                write(f, "child\\n")
+                close(f)
+                """
+            @test read(Base.CmdRedirect(`$julia -e $code`, io, 3, false), String) == "7"
+            # The child's position starts at the parent's; each moves its own.
+            @test position(io) == 7
+        end
+        @test read(path, String) == "header\nchild\n"
+        open(path, "a") do io
+            code = "f = Base.Filesystem.File(RawFD(3)); write(f, \"appended\\n\"); close(f)"
+            run(Base.CmdRedirect(`$julia -e $code`, io, 3, false))
+            seekend(io)
+            write(io, "parent\n")
+        end
+        @test read(path, String) == "header\nchild\nappended\nparent\n"
+    end
+end
+
+@testset "Other commands under the default host policy" begin
+    @test read(`sh -c 'echo native'`, String) == "native\n"
+    err = try
+        run(`/nonexistent/spawn-fds-command`)
+    catch e
+        e
+    end
+    @test err isa Base.IOError && err.code == Base.UV_ENOENT
+end
+
+@testset "Child environment and native start-up" begin
+    code = """
+        native = isfile("/proc/self/environ") ? read("/proc/self/environ", String) : ""
+        print(ENV["SPAWN_FDS_GUEST"], '|', ENV["NODE_OPTIONS"], '|',
+              occursin("SPAWN_FDS_GUEST", native), '|', occursin("--no-such-node-option", native))
+        """
+    withenv("SPAWN_FDS_GUEST" => "guest only", "NODE_OPTIONS" => "--no-such-node-option") do
+        @test read(`$julia -e $code`, String) == "guest only|--no-such-node-option|false|false"
+    end
+end
 
 @testset "Julia child processes" begin
     cat = `$julia -e 'write(stdout, read(stdin))'`
