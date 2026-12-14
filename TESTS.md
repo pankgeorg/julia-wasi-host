@@ -5,8 +5,10 @@ One command runs every test this machine can run, and any part of them:
     ./check [--list] [--width=32|64] [--slow] [--work=DIR] [FILTER...]
 
 `./check` is `node test/run.mjs` (Node 24 with JSPI as NODE, or first on PATH);
-it uses `node:test` and no other dependency. A test runs when its name or its
-area contains a FILTER, or when no FILTER is given. `--list` prints the
+it uses `node:test` and no other dependency. A test runs when its name contains
+a FILTER, its area is a FILTER, or its script names one (a path such as
+`julia/mmap.jl` or `pkgimage-builder/check.mjs`); every test runs when no FILTER
+is given, and a FILTER that selects nothing is an error. `--list` prints the
 selected tests and, for those that will be skipped, what is missing. Tests at a
 memory width run once per width unless `--width` selects one. `--slow` adds the
 tests that take long. Each test runs in a directory of its own under
@@ -17,6 +19,7 @@ its output in `WORK/logs`.
     ./check unit                   # the host modules, without a Julia build
     ./check uv-tty --width=64      # every uv-tty test at wasm64
     ./check "1 + 1 (worker)"       # one browser case
+    ./check julia/spawn-fds.jl     # the test that runs this script
 
 The inputs are environment variables; a test needs only some of them:
 
@@ -32,6 +35,7 @@ The inputs are environment variables; a test needs only some of them:
 | LOOP64 | the wasm64 command test/loop-poll/check.sh links (its OUT/wasm64-O2-register) |
 | WASI_TOOLCHAIN_BINDIR, WASI_SYSROOT32, WASI_SYSROOT64 | the WASI toolchain, for tests that compile |
 | WASI_LIBUV_HEADER | libuv's src/unix/wasi-host.h, to compare its operation numbers in `contract` |
+| PKGIMAGE_STORE | a package-image release store prepared for JIT_INSTALL: its release.json and catalog.json, made by pkgimage-builder/prepare.mjs and `cli.mjs catalog` as pkgimage-builder/README.md says; with /usr/bin/bwrap, for the builder and service checks |
 
 Python 3 and a pseudo-terminal are needed by some tests. Guests run offline;
 set the proxy variables to a closed port to keep them so.
@@ -54,6 +58,7 @@ set the proxy variables to a closed port to keep them so.
 A browser case is run alone with
 `test/web/run-web-checks.sh --case CASE worker|page [N]`, which reports each of
 N runs. Set INSTALLED_WEB_HOST=1 to serve the installed host modules.
-pkgimage-builder/check.mjs and pkgimage-service/check.mjs check the package
-image tools; see their README files. test/INVENTORY.md says where the checks of
-the earlier runners went.
+The package-image builder's and service's checks (pkgimage-builder/check*.mjs,
+pkgimage-service/check.mjs) are tests of the pkgimage area; their README files
+say how a store is prepared and how the tools run outside the tests.
+test/INVENTORY.md says where the checks of the earlier runners went.

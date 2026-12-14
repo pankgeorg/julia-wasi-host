@@ -9,7 +9,7 @@
 //   timeout   seconds (default 120)
 //   sh        a bash script, or cmd: (t) => [argv...]; t is the context below, and the
 //             script sees it as NODE HOST ROOT TESTS W M WORK BUILD JULIA and the
-//             environment's INSTALL JIT_INSTALL JULIA_SOURCE
+//             environment's INSTALL JIT_INSTALL JULIA_SOURCE PKGIMAGE_STORE
 //   cwd, env  (t) => value; cwd defaults to t.work, a directory of its own
 //   stdin     a file to read, default /dev/null
 //   expect    what the run must show (check below); status 0 if not given
@@ -49,6 +49,9 @@ export const NEEDS = {
   emitter: () => (executable(env.WASI_JULIA_IMAGE ?? '') ? undefined : 'WASI_JULIA_IMAGE, the image emitter of the producer\'s host build'),
   hostcxx: () => (existsSync(join(env.WASI_TOOLCHAIN_BINDIR ?? '', 'llvm-config')) ? undefined : 'WASI_TOOLCHAIN_BINDIR with llvm-config and FileCheck'),
   loop64: () => (existsSync(join(env.LOOP64 ?? '', 'julia.wasm')) ? undefined : 'LOOP64, the loop-poll check\'s wasm64 command'),
+  'pkgimage-store': () => (existsSync(join(env.PKGIMAGE_STORE ?? '', 'release.json')) && existsSync(join(env.PKGIMAGE_STORE ?? '', 'catalog.json'))
+    ? undefined : 'PKGIMAGE_STORE, a package-image release store prepared for JIT_INSTALL (pkgimage-builder/README.md)'),
+  bwrap: () => (executable('/usr/bin/bwrap') ? undefined : '/usr/bin/bwrap'),
   'jit-depot': () => (existsSync(env.WASI_JIT_DEPOT ?? '') ? undefined : 'WASI_JIT_DEPOT, a depot with MsgPack 1.3.1'),
 };
 

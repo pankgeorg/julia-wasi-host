@@ -2,9 +2,10 @@
 
 // Runs this repository's tests (TESTS.md):
 //   node test/run.mjs [--list] [--width=32|64] [--slow] [--work=DIR] [FILTER...]
-// A test runs when its name or area contains a FILTER (all when none is given) and
-// its needs are met; the others are reported skipped, with what is missing.
-// --list prints the selected tests, their areas and needs, and runs nothing.
+// A test runs when its name contains a FILTER, its area is one, or its script names
+// one (a path such as julia/mmap.jl); all run when none is given. A FILTER that
+// selects nothing is an error. A selected test whose needs are not met is reported
+// skipped, with what is missing. --list prints the selection and runs nothing.
 
 import { describe, test } from 'node:test';
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
@@ -38,8 +39,9 @@ for (const { tests } of areas) for (const x of tests) for (const w of widthsOf(x
   names.add(key);
 }
 
-const selected = (x, name) => !options.filters.length ||
-  options.filters.some((f) => name.includes(f) || x.area === f);
+const script = (x) => (typeof x.sh === 'string' ? x.sh : '');
+const picks = (f, x, name) => name.includes(f) || x.area === f || script(x).includes(f.replace(/^test\//, ''));
+const selected = (x, name) => !options.filters.length || options.filters.some((f) => picks(f, x, name));
 const missing = (x, width) => {
   if (x.slow && !options.slow) return 'slow (run with --slow)';
   const why = (x.needs ?? []).map((n) => NEEDS[n](width)).filter(Boolean);
@@ -52,6 +54,12 @@ for (const { area, tests } of areas) for (const x of tests.filter((x) => !x.widt
 for (const width of options.widths) for (const { area, tests } of areas) for (const x of tests.filter((x) => widthsOf(x).includes(width))) {
   const name = `${x.name} wasm${width}`;
   if (selected(x, name)) plan.push({ x, width, name, area });
+}
+
+const unmatched = options.filters.filter((f) => !plan.some((p) => picks(f, p.x, p.name)));
+if (unmatched.length) {
+  console.error(`no test matches ${unmatched.map((f) => JSON.stringify(f)).join(', ')} (./check --list shows them all)`);
+  process.exit(2);
 }
 
 if (options.list) {
