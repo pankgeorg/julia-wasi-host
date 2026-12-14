@@ -44,7 +44,7 @@ printf '%s raw_bytes=%s gzip_bytes=%s\n' "$tag-$width" "$(stat -L -c %s "$wasm")
     "$(gzip -n -6 -c "$wasm" | wc -c)"
 
 stack=(--stack-size=8192 --wasm-stack-switching-stack-size=8192)
-run() { "$node" "${stack[@]}" "$here/host.mjs" "$wasm" "$@"; }
+run() { "$node" "${stack[@]}" "$here/../lib/jit-host.mjs" --dir=/tier="$here" --action=tier_install_action "$wasm" "$@"; }
 i=0
 while [[ $i -lt ${#modes[@]} ]]; do
     mode=${modes[$i]}

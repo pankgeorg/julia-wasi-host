@@ -64,13 +64,16 @@ if [[ -n ${stage:-} ]]; then
 fi
 
 stack=(--stack-size=8192 --wasm-stack-switching-stack-size=8192)
+worlds=("$here/../lib/jit-host.mjs" --hook=worlds_install_hook --installs=census)
+eh=("$here/../lib/jit-host.mjs" --dir=/eh="$here/../guest-jit-eh" --dir=/base="$tree/base"
+    --action=eh_install_action --armed=eh_interrupt_armed --installs=eh-stack)
 for mode in "${modes[@]}"; do
     if [[ $mode == stack ]]; then
         for tier in default --liftoff-only --no-liftoff; do
             flags=("${stack[@]}")
             if [[ $tier != default ]]; then flags+=("$tier"); fi
             echo "== $mode, width $width, tier $tier"
-            "$node" "${flags[@]}" "$here/host.mjs" "$wasm" stack
+            "$node" "${flags[@]}" "${worlds[@]}" "$wasm" stack
         done
     elif [[ $mode == eh-fatal ]]; then
         # Each run fails one C++ allocation of the first request while it generates, links
@@ -79,7 +82,7 @@ for mode in "${modes[@]}"; do
         for at in 1 10 100 1000 2000 3000 4000 5000 6000 7000 8000 9000 10000 20000 50000 100000 1000000; do
             echo "== $mode, width $width, allocation $at"
             set +e
-            output=$(EH_FAIL_AT=$at "$node" "${stack[@]}" "$here/../guest-jit-eh/host.mjs" \
+            output=$(EH_FAIL_AT=$at "$node" "${stack[@]}" "${eh[@]}" \
                 "$out/worlds-image-$width.wasm" "$mode" 2>&1)
             status=$?
             set -e
@@ -97,7 +100,7 @@ for mode in "${modes[@]}"; do
     elif [[ $mode == eh-overrun ]]; then
         echo "== $mode, width $width"
         set +e
-        output=$("$node" "${stack[@]}" "$here/../guest-jit-eh/host.mjs" "$out/worlds-image-$width.wasm" "$mode" 2>&1)
+        output=$("$node" "${stack[@]}" "${eh[@]}" "$out/worlds-image-$width.wasm" "$mode" 2>&1)
         status=$?
         set -e
         grep "eh-overrun:" <<< "$output" || true
@@ -112,13 +115,15 @@ for mode in "${modes[@]}"; do
         # ENGINE_STACK_KIB sets the engine stack it runs with and is told about.
         kib=${ENGINE_STACK_KIB:-8192}
         echo "== $mode, width $width, engine stack $kib KiB"
-        ENGINE_STACK_KIB=$kib "$node" --stack-size="$kib" --wasm-stack-switching-stack-size="$kib" \
-            "$here/../guest-jit-eh/host.mjs" "$out/worlds-image-$width.wasm" "$mode"
+        all=(); [[ $mode != eh-stack-deep ]] || all=(JULIA_WASM_COMPILE_ALL=Main)
+        env "${all[@]}" ENGINE_STACK_KIB=$kib "$node" --stack-size="$kib" --wasm-stack-switching-stack-size="$kib" \
+            "${eh[@]}" "$out/worlds-image-$width.wasm" "$mode"
     elif [[ $mode == image ]]; then
         echo "== $mode, width $width"
-        "$node" "${stack[@]}" "$here/host.mjs" "$out/worlds-image-$width.wasm" "$mode"
+        "$node" "${stack[@]}" "${worlds[@]}" "$out/worlds-image-$width.wasm" "$mode"
     else
         echo "== $mode, width $width"
-        "$node" "${stack[@]}" "$here/host.mjs" "$wasm" "$mode"
+        all=(); [[ $mode != compile-all ]] || all=(JULIA_WASM_COMPILE_ALL=Main)
+        env "${all[@]}" "$node" "${stack[@]}" "${worlds[@]}" "$wasm" "$mode"
     fi
 done

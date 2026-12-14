@@ -76,7 +76,7 @@ for mode in "${modes[@]}"; do
     kib=${ENGINE_STACK_KIB:-8192}
     echo "== $name, width $width"
     if ! ENGINE_STACK_KIB=$kib "$node" --stack-size="$kib" --wasm-stack-switching-stack-size="$kib" \
-            "$here/host.mjs" "$wasm" "$name" "$arg"; then
+            "$here/../lib/jit-host.mjs" --dir=/ffi="$here" "$wasm" "$name" "$arg"; then
         echo "== $name, width $width: FAILED"
         failed=1
     fi

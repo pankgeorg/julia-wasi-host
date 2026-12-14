@@ -159,7 +159,7 @@ static void isolate(int option)
     jl_options.compile_enabled = option;
 }
 
-// What the host does when it installs a module (host.mjs): 0 install, 1 refuse, 2 interrupt
+// What the host does when it installs a module (test/lib/jit-host.mjs): 0 install, 1 refuse, 2 interrupt
 // the guest and install.
 static int install_action;
 extern "C" __attribute__((export_name("tier_install_action"))) int32_t tier_install_action()

@@ -400,7 +400,7 @@ void eh()
     printf("exceptions: %u checked calls\n", checked_calls);
 }
 
-// The host interrupts once for each new value it reads here (host.mjs), while the module
+// The host interrupts once for each new value it reads here (test/lib/jit-host.mjs), while the module
 // yields; compiled code yields at its loop polls.
 int32_t interrupt_generation;
 volatile int32_t interrupt_armed;
