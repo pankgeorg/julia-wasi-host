@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
+export WASI_HOST_DIR="$root"
 export NODE=${NODE:-node}
 name=${1:-list}
 shift || true

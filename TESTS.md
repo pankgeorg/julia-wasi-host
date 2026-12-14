@@ -37,3 +37,9 @@ Use `fixture/NAME` for standalone C fixtures accepting the timer driver.
 Other C, C++, IR, package and data files are inputs to their directory's
 driver or the Julia CLI make targets. For example, test/gc-ceiling/probe.c
 is exercised by `make -C "$BUILD/cli" check-wasm-gc-ceiling`.
+
+For `contract`, set WASI_LIBUV_HEADER to the fetched libuv source's
+`src/unix/wasi-host.h` to compare its operation numbers too. When using
+a Julia build for fixture drivers, set WASI_HOST_DIR to this checkout
+in that build's Make.user or on the make command line. The selected
+fixtures and the JavaScript drivers must come from the same revision.

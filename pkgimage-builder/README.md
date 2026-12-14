@@ -7,6 +7,7 @@ private scratch directory outside the installation and the source tree.
 Keep it separate from downloads, writable guest depots and signing keys.
 Use one coordinator per store. The queue is in-process.
 
+Export JULIA_SOURCE as the matching Julia checkout for prepare.mjs.
 Set NODE to the Node 24 executable, PREFIX to the install prefix, BUILD to
 the matching build tree and STORE to a fresh scratch directory. Prepare the
 release once, before accepting jobs. The preparation step uses the matching
