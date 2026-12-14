@@ -1,7 +1,9 @@
 // Merges V8 coverage dumps (NODE_V8_COVERAGE directories, or JSON files of
 // Profiler.takePreciseCoverage results) into line and block coverage of this
 // repository's modules.
-//   node tools/coverage.mjs [--root=CHECKOUT] [--json=OUT] [--uncovered] DIR...
+//   node tools/coverage.mjs [--root=CHECKOUT] [--also=COPY]... [--json=OUT] [--uncovered] DIR...
+// --also names a directory with copies of the modules, such as an installed
+// share/wasi-host; a copy whose text differs from the checkout's is left out.
 // A line counts when the innermost V8 range holding its first non-blank
 // character ran. A block is a non-function range V8 reported in any process;
 // it counts when it ran in at least one.
@@ -11,15 +13,17 @@ import { fileURLToPath } from 'node:url';
 
 let root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const options = { json: null, uncovered: false };
+const copies = [];
 const inputs = [];
 for (const arg of process.argv.slice(2)) {
   if (arg.startsWith('--json=')) options.json = arg.slice(7);
   else if (arg === '--uncovered') options.uncovered = true;
   else if (arg.startsWith('--root=')) root = resolve(arg.slice(7));
+  else if (arg.startsWith('--also=')) copies.push(resolve(arg.slice(7)));
   else inputs.push(arg);
 }
 if (!inputs.length) {
-  console.error('usage: node tools/coverage.mjs [--root=CHECKOUT] [--json=OUT] [--uncovered] DIR...');
+  console.error('usage: node tools/coverage.mjs [--root=CHECKOUT] [--also=COPY]... [--json=OUT] [--uncovered] DIR...');
   process.exit(2);
 }
 
@@ -42,9 +46,24 @@ function source(url) {
     if (!match) return null;
     path = join(root, decodeURIComponent(match[1].split('?')[0]));
   }
-  const name = relative(root, path);
-  if (name.startsWith('..') || !name.endsWith('.mjs') || /^(test|tools)\//.test(name)) return null;
-  return name;
+  for (const dir of [root, ...copies]) {
+    const name = relative(dir, path);
+    if (name.startsWith('..') || !name.endsWith('.mjs') || /^(test|tools)\//.test(name)) continue;
+    if (dir !== root && !same(name, path)) return null;
+    return name;
+  }
+  return null;
+}
+
+const differs = new Set();
+function same(name, path) {
+  let equal = false;
+  try { equal = readFileSync(path, 'utf8') === readFileSync(join(root, name), 'utf8'); } catch {}
+  if (!equal && !differs.has(path)) {
+    differs.add(path);
+    console.error(`left out: ${path} is not the checkout's ${name}`);
+  }
+  return equal;
 }
 
 // Counts of the innermost range at each offset; V8 ranges nest, and offsets
