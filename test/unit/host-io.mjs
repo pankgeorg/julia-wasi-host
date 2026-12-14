@@ -6,8 +6,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import { E, Kernel, Memory, PipeEnd } from '../../kernel.mjs';
 import { uvHost } from '../../uv.mjs';
+import { wasi } from '../../wasi.mjs';
 import { nodeSystem } from '../../node.mjs';
 import { OP } from '../../abi.mjs';
 
@@ -230,4 +232,75 @@ for (const is64 of [false, true]) {
   assert.equal(mem.u32(16), 7);
   assert.equal(mem.size(32), 9);
   console.log(`ok ${is64 ? 64 : 32} records follow memory growth`);
+}
+
+// The preview1 imports `names` of a module at the given width, over the
+// Node services with `dir` preopened as descriptor 3.
+function preview1(is64, dir, names) {
+  const leb = (n) => { const o = []; do { let b = n & 0x7f; n >>>= 7; if (n) b |= 0x80; o.push(b); } while (n); return o; };
+  const str = (t) => [...leb(t.length), ...new TextEncoder().encode(t)];
+  const imports = names.map((n) => [...str('wasi_snapshot_preview1'), ...str(is64 ? `${n}_wasm64` : n), 0, 0]);
+  const body = [...leb(imports.length), ...imports.flat()];
+  const module = new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0,
+    1, 4, 1, 0x60, 0, 0, 2, ...leb(body.length), ...body]));
+  const memory = is64 ? new WebAssembly.Memory({ initial: 2n, address: 'i64' }) : new WebAssembly.Memory({ initial: 2 });
+  const mem = new Memory(is64, () => memory);
+  const kernel = new Kernel();
+  const nsys = nodeSystem();
+  kernel.preopen('/', nsys.preopen(kernel, dir), 3);
+  const f = wasi({ mem, kernel, sys: nsys, args: [], env: {} })(module);
+  const call = Object.fromEntries(names.map((n) => [n, f[is64 ? `${n}_wasm64` : n]]));
+  return { mem, call, P: is64 ? BigInt : Number, close: () => { kernel.closeAll(); nsys.dispose(); } };
+}
+
+// fd_readdir lists every entry once, in cookie order, through a buffer that
+// cuts records, and gives each its inode number and type.
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-io-'));
+  const names = ['a', 'sub', 'link', Buffer.from([0x66, 0xff, 0x80]).toString('latin1')];
+  for (let i = 0; i < 40; i++) names.push(`file-${i}`);
+  try {
+    for (const n of names) {
+      const p = Buffer.from(path.join(dir, n), 'latin1');
+      if (n === 'sub') fs.mkdirSync(p);
+      else if (n === 'link') fs.symlinkSync('a', p);
+      else fs.writeFileSync(p, 'x');
+    }
+    for (const is64 of [false, true]) {
+      const { mem, call, P, close } = preview1(is64, dir, ['path_open', 'fd_readdir', 'fd_close']);
+      mem.u8[0] = 0x2e;
+      assert.equal(call.path_open(P(3), 1, P(0), P(1), 2, 1n << 14n, 1n << 14n, 0, P(8)), 0);
+      const fd = mem.u32(8);
+      for (const size of [37, 4096]) {
+        const seen = [];
+        let cookie = 0n;
+        for (let rounds = 0; rounds < 1000; rounds++) {
+          assert.equal(call.fd_readdir(P(fd), P(1024), P(size), cookie, P(16)), 0);
+          const used = mem.size(16);
+          let p = 1024;
+          while (p + 24 <= 1024 + used) {
+            const len = mem.u32(p + 16);
+            if (p + 24 + len > 1024 + used) break;
+            const name = Buffer.from(mem.bytes(p + 24, len)).toString('latin1');
+            const st = fs.lstatSync(Buffer.from(path.join(dir, name), 'latin1'), { bigint: true });
+            assert.equal(mem.u64(p + 8), st.ino, name);
+            const type = st.isDirectory() ? 3 : st.isSymbolicLink() ? 7 : 4;
+            assert.equal(mem.u8[p + 20], type, name);
+            assert.deepEqual([...mem.bytes(p + 21, 3)], [0, 0, 0]);
+            seen.push(name);
+            cookie = mem.u64(p);
+            p += 24 + len;
+          }
+          if (used < size) break;
+        }
+        assert.deepEqual(seen.slice(0, 2), ['.', '..']);
+        assert.deepEqual(seen.slice(2).sort(), [...names].sort());
+      }
+      call.fd_close(P(fd));
+      close();
+      console.log(`ok ${is64 ? 64 : 32} fd_readdir lists every entry through a short buffer`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }

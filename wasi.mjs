@@ -666,28 +666,29 @@ export function wasi({ mem, kernel, sys, args, env, stackPointer = () => null, p
         }
         let p = n(buf);
         const end = p + n(len);
+        // A record that does not fit is cut at the end of the buffer: the
+        // caller reads its name's length and asks again from its cookie.
         for (let i = Number(cookie); i < d.entries.length && p < end; i++) {
           const name = d.entries[i];
-          const bytes = stringBytes(name);
+          const whole = end - p >= 24 + name.length;
+          const rec = whole ? mem.bytes(p, 24 + name.length) : new Uint8Array(24 + name.length);
           let ino = 0n;
           let type = FT.UNKNOWN;
-          try {
-            const st = sys.fs.lstatSync(`${d.path === '/' ? '' : d.path}/${name}`, { bigint: true });
-            ino = st.ino;
-            type = filetypeOf(st);
-          } catch {}
-          const head = new Uint8Array(24);
-          const hv = new DataView(head.buffer);
-          hv.setBigUint64(0, BigInt(i + 1), true);
-          hv.setBigUint64(8, ino, true);
-          hv.setUint32(16, bytes.length, true);
-          hv.setUint8(20, type);
-          const rec = new Uint8Array(24 + bytes.length);
-          rec.set(head);
-          rec.set(bytes, 24);
-          const take = Math.min(rec.length, end - p);
-          mem.u8.set(rec.subarray(0, take), p);
-          p += take;
+          if (whole) {
+            try {
+              const st = sys.fs.lstatSync(`${d.path === '/' ? '' : d.path}/${name}`, { bigint: true });
+              ino = st.ino;
+              type = filetypeOf(st);
+            } catch {}
+          }
+          const v = new DataView(rec.buffer, rec.byteOffset, 24);
+          v.setBigUint64(0, BigInt(i + 1), true);
+          v.setBigUint64(8, ino, true);
+          v.setUint32(16, name.length, true);
+          v.setUint32(20, type, true);
+          for (let j = 0; j < name.length; j++) rec[24 + j] = name.charCodeAt(j);
+          if (!whole) mem.u8.set(rec.subarray(0, end - p), p);
+          p += Math.min(rec.length, end - p);
         }
         mem.setSize(out, p - n(buf));
         return E.SUCCESS;
