@@ -471,10 +471,13 @@ export class Kernel {
       }, ms);
     });
   }
+  // Resolves at the next notify(), at `deadline` or earlier: a timer holds
+  // at most 2^31 - 1 ms, so callers look at the clock again.
   untilDeadline(deadline, sys) {
     if (deadline === null) return this.until(Infinity);
     if (sys.advanceClock) return this.until(0, () => sys.advanceClock(deadline));
-    return this.until(Math.max(0, Math.ceil(Number(deadline - sys.monotonicNs()) / 1e6)));
+    const ms = Math.ceil(Number(deadline - sys.monotonicNs()) / 1e6);
+    return this.until(Math.min(Math.max(0, ms), 2 ** 31 - 1));
   }
   // Calls `attempt` until it returns something other than -E.AGAIN, waiting
   // for a change between attempts. Returns the value or a promise of it.

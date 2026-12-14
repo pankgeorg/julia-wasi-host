@@ -11,7 +11,7 @@ export default [
   { name: 'split image', needs: ['source', 'python'], timeout: 60, cmd: node('split-image.mjs'),
     expect: { lines: ['split image checks passed for wasm32 and wasm64'] } },
   { name: 'zero-length pipe writes', cmd: node('zero-length-pipe.mjs') },
-  { name: 'host reads and writes', cmd: node('host-io.mjs'), expect: { okCount: 16 } },
+  { name: 'host reads and writes', cmd: node('host-io.mjs'), expect: { okCount: 17 } },
   { name: 'packaged files share their part until they change', cmd: node('packaged-files.mjs'), expect: { okCount: 9 } },
   { name: 'ownership round trip 32', cmd: node('ownership.mjs', '32'), expect: { okCount: 2 } },
   { name: 'ownership round trip 64', cmd: node('ownership.mjs', '64'), expect: { okCount: 2 } },

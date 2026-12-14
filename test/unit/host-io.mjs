@@ -304,3 +304,30 @@ function preview1(is64, dir, names) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
+
+// A wait for a deadline beyond what one timer can hold sleeps, rather than
+// waking at once (timers longer than 2^31 - 1 ms fire after 1 ms).
+{
+  const kernel = new Kernel();
+  const clock = { monotonicNs: () => process.hrtime.bigint() };
+  const warnings = [];
+  const warn = (w) => warnings.push(w.name);
+  process.on('warning', warn);
+  let wakeups = 0;
+  const waiting = (async () => {
+    while (!kernel.closed) {
+      await kernel.untilDeadline(clock.monotonicNs() + 30n * 86400n * 10n ** 9n, clock);
+      wakeups++;
+    }
+  })();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  kernel.notify();
+  await new Promise((resolve) => setImmediate(resolve));
+  process.off('warning', warn);
+  assert.equal(wakeups, 1, 'only the notification ends the wait');
+  assert.deepEqual(warnings, []);
+  kernel.closed = true;
+  kernel.notify();
+  await waiting;
+  console.log('ok a wait for a distant deadline sleeps');
+}
