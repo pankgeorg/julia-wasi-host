@@ -14,7 +14,7 @@ BUILD=$(cd "$2" && pwd) || exit 2
 OUT=$(mkdir -p "$3" && cd "$3" && pwd) || exit 2
 HERE=$(cd "$(dirname "$0")" && pwd)
 : "${NODE:?Set NODE to a Node executable with JSPI}"
-fixture_make=(make -j4 -C "$BUILD/cli" WASI_FIXTURE_ARCH="wasm$W" WASI_FIXTURE_DIR="$OUT" WASI_NODE="$NODE")
+fixture_make=(make -j4 -C "$BUILD/cli" WASI_FIXTURE_ARCH="wasm$W" WASI_FIXTURE_DIR="$OUT" WASI_NODE="$NODE" WASI_HOST_DIR="$HERE/../..")
 SRC=$("${fixture_make[@]}" --no-print-directory -s wasm-fixture-libuv-source) || exit 1
 "${fixture_make[@]}" wasm-fixture-libuv-test-objects || exit 1
 
