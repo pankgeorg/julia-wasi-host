@@ -1,16 +1,10 @@
 {
+ "extends": "_tmp",
  "config": {
   "module": "/fixtures64/uv-fs-event.wasm",
   "args": [
    "file-watch",
    "browser"
-  ],
-  "env": {
-   "PWD": "/tmp",
-   "HOME": "/tmp"
-  },
-  "dirs": [
-   "/tmp"
   ]
  },
  "steps": [

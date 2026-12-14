@@ -1,0 +1,21 @@
+{
+ "extends": "_base",
+ "config": {
+  "module": "/fixtures{width}/signal-watch.wasm",
+  "args": [
+   "signal-watch",
+   "intercept",
+   "hup"
+  ]
+ },
+ "steps": [
+  {
+   "expect": "ok intercepted signal before last close",
+   "timeout": 30
+  },
+  {
+   "exit": 129,
+   "timeout": 30
+  }
+ ]
+}

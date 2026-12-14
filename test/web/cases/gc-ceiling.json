@@ -1,31 +1,23 @@
 {
+ "vars": {
+  "32": {
+   "pages": "65535"
+  },
+  "64": {
+   "pages": "262144"
+  }
+ },
+ "extends": "_base",
  "config": {
-  "module": "/fixtures64/gc-ceiling.wasm",
+  "module": "/fixtures{width}/gc-ceiling.wasm",
   "args": [
    "gc-ceiling",
    "nested-pressure"
-  ],
-  "env": {
-   "PWD": "/base",
-   "HOME": "/"
-  },
-  "dirs": [
-   "/base"
-  ],
-  "files": [
-   {
-    "path": "/base/boot.jl",
-    "url": "/base/boot.jl"
-   },
-   {
-    "path": "/base/optimized_generics.jl",
-    "url": "/base/optimized_generics.jl"
-   }
   ]
  },
  "steps": [
   {
-   "expect": "(?:^|\\n)ceiling full 1 pages=262144\\r?\\n",
+   "expect": "(?:^|\\n)ceiling full 1 pages={pages}\\r?\\n",
    "timeout": 60
   },
   {

@@ -1,15 +1,9 @@
 {
+ "extends": "_tmp",
  "config": {
   "module": "/fixtures64/web-file-mapping.wasm",
   "args": [
    "file-mapping"
-  ],
-  "env": {
-   "PWD": "/tmp",
-   "HOME": "/tmp"
-  },
-  "dirs": [
-   "/tmp"
   ]
  },
  "steps": [

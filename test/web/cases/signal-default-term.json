@@ -1,16 +1,10 @@
 {
+ "extends": "_tmp",
  "config": {
   "module": "/fixtures64/web-signals.wasm",
   "args": [
    "signals",
    "default-term"
-  ],
-  "env": {
-   "PWD": "/tmp",
-   "HOME": "/tmp"
-  },
-  "dirs": [
-   "/tmp"
   ]
  },
  "steps": [

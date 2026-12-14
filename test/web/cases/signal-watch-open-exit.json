@@ -1,0 +1,20 @@
+{
+ "extends": "_base",
+ "config": {
+  "module": "/fixtures{width}/signal-watch.wasm",
+  "args": [
+   "signal-watch",
+   "open-exit"
+  ]
+ },
+ "steps": [
+  {
+   "expect": "ok exit cleanup closed the open watcher",
+   "timeout": 30
+  },
+  {
+   "exit": 0,
+   "timeout": 30
+  }
+ ]
+}

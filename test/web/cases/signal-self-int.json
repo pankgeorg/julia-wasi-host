@@ -1,26 +1,10 @@
 {
+ "extends": "_base",
  "config": {
   "module": "/fixtures64/gc-ceiling.wasm",
   "args": [
    "gc-ceiling",
    "self-interrupt"
-  ],
-  "env": {
-   "PWD": "/base",
-   "HOME": "/"
-  },
-  "dirs": [
-   "/base"
-  ],
-  "files": [
-   {
-    "path": "/base/boot.jl",
-    "url": "/base/boot.jl"
-   },
-   {
-    "path": "/base/optimized_generics.jl",
-    "url": "/base/optimized_generics.jl"
-   }
   ]
  },
  "steps": [

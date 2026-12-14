@@ -1,0 +1,21 @@
+{
+ "config": {
+  "env": {
+   "PWD": "/base",
+   "HOME": "/"
+  },
+  "dirs": [
+   "/base"
+  ],
+  "files": [
+   {
+    "path": "/base/boot.jl",
+    "url": "/base/boot.jl"
+   },
+   {
+    "path": "/base/optimized_generics.jl",
+    "url": "/base/optimized_generics.jl"
+   }
+  ]
+ }
+}

@@ -182,10 +182,15 @@ serve() {
     server "$n" --map=h=../.. --timeout=900 "$@" /h/test/web/hang.html
     rc=$?
   else
+    # NAME32 and NAME64 run cases/NAME.json at that width.
+    local width=64
+    if [[ ! -f $here/cases/$c.json && $c =~ ^(.*)(32|64)$ && -f $here/cases/${BASH_REMATCH[1]}.json ]]; then
+      c=${BASH_REMATCH[1]} width=${BASH_REMATCH[2]}
+    fi
     server "$n" "${host_maps[@]}" "${inputs[@]}" --out="$WORK/$n.out" \
       --file=/base/boot.jl=${JULIA_SOURCE:?}/base/boot.jl \
       --file=/base/optimized_generics.jl=${JULIA_SOURCE:?}/base/optimized_generics.jl \
-      --timeout=900 --query="case=/h/test/web/cases/$c.json&where=$where" "$@" /h/test/web/run.html
+      --timeout=900 --query="case=/h/test/web/cases/$c.json&where=$where&width=$width" "$@" /h/test/web/run.html
     rc=$?
   fi
   if [[ $rc -eq 0 && $c == jit-install-csp ]] &&

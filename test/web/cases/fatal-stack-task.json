@@ -1,7 +1,9 @@
 {
  "config": {
   "module": "/fixtures64/web-fatal-stack-task.wasm",
-  "args": ["fatal-stack-task"]
+  "args": [
+   "fatal-stack-task"
+  ]
  },
  "steps": [
   {
