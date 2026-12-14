@@ -26,7 +26,7 @@ BUILD to its build directory and WORK to a scratch directory as needed.
 | Builder and replay | pkgimage-builder/check.mjs | See pkgimage-builder/README.md |
 | Service and fetch | pkgimage-service/check.mjs | See pkgimage-service/README.md |
 | Browser DNS | test/unit/dns.mjs | Node |
-| Browser REPL | web/repl-basic worker | JULIA_SOURCE, BROWSER, INSTALL, WORK |
+| Browser REPL | web/repl-interrupt worker | JULIA_SOURCE, BROWSER, INSTALL, WORK |
 | Browser storage | web/persist-store worker | JULIA_SOURCE, BROWSER, WORK |
 
 For a browser case pass its JSON filename or `web/NAME`, then `worker` or

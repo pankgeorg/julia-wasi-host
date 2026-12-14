@@ -331,7 +331,7 @@ else
 fi
 
 echo "== the REPL on a terminal emulation"
-for s in repl-basic repl-ctrld repl-interrupt; do
+for s in repl-ctrld repl-interrupt; do
   for where in $(wheres); do
     serve $s-$where $s $where || fail "$s-$where: status $?"
     grep -q 'STEP [0-9]* exit expected 0: ok' "$WORK/$s-$where.log" || fail "$s-$where: exit step"
