@@ -369,7 +369,7 @@ def matrix(args, root):
     if split is None:
         skip("split-println", "--split-prefix")
     check(lean, "repl-pty", lambda c, i: c.run(
-        [TESTS / "run-checks.sh", "--repl-eof", c.work / "repl"], seconds=170))
+        ["env", "TERM=xterm", "python3", TESTS / "guest-jit-repl/repl-pty.py", "--eof", *i.julia()], seconds=170))
     for name, line, argv in (
         ("script-args", b"script arguments passed", ("two words", "", "--flag")),
         ("task-channel", b"task and channel passed", ()),

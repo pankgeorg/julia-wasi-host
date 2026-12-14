@@ -1,36 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# Runs this repository's tests: ./check [--list] [--width=32|64] [--slow] [--work=DIR] [FILTER...]
+# (test/run.mjs; TESTS.md lists the inputs).
 root=$(cd "$(dirname "$0")" && pwd)
-export WASI_HOST_DIR="$root"
-export NODE=${NODE:-node}
-name=${1:-list}
-shift || true
-case "$name" in
-  list)
-    cat "$root/TESTS.md"
-    (cd "$root" && find test pkgimage-builder pkgimage-service -type f \
-      \( -name '*.sh' -o -name '*.mjs' -o -name '*.jl' -o -name '*.py' -o -name '*.json' -o -name '*.c' \) | sort)
-    ;;
-  contract) exec "$NODE" "$root/test/unit/contract.mjs" ;;
-  portable) exec "$NODE" --experimental-vm-modules "$root/test/unit/portable.mjs" "$root" ;;
-  repl) exec python3 "$root/test/guest-jit-repl/repl-pty.py" --eof "${INSTALL:?}/bin/julia" --startup-file=no --history-file=no ;;
-  pkg) exec "${INSTALL:?}/bin/julia" --startup-file=no "$@" -e 'using Pkg; Pkg.status()' ;;
-  web/*|test/web/cases/*.json)
-    case_name=${name##*/}
-    exec bash "$root/test/web/run-web-checks.sh" --case "${case_name%.json}" "${@:-worker}" ;;
-  group/*) exec bash "$root/test/run-checks.sh" --width "${WIDTH:-64}" "--${name#group/}" "${WORK:?}" ;;
-  fixture/*)
-    fixture=${name##*/}
-    fixture=${fixture%.c}
-    make -C "${BUILD:?}/cli" WASI_HOST_DIR="$root" WASI_FIXTURE_DIR="${WORK:?}" "wasm-fixture-$fixture"
-    exec "$NODE" "$root/test/lib/driver.mjs" "$WORK/$fixture.wasm" "$@" ;;
-  test/*|pkgimage-builder/*|pkgimage-service/*)
-    case "$name" in
-      *.jl) exec "${INSTALL:?}/bin/julia" --startup-file=no "$root/$name" "$@" ;;
-      *.sh) exec bash "$root/$name" "$@" ;;
-      *.mjs) exec "$NODE" "$root/$name" "$@" ;;
-      *.py) exec python3 "$root/$name" "$@" ;;
-      *) echo "Use a driver listed in TESTS.md for $name" >&2; exit 2 ;;
-    esac ;;
-  *) echo "Unknown check $name. Run ./check list" >&2; exit 2 ;;
-esac
+exec "${NODE:-node}" "$root/test/run.mjs" "$@"

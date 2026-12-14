@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 #
-# Runs the web host's checks in a headless browser, one browser at a time,
-# and exits non-zero if any fails.
+# Runs browser checks in a headless browser and supervises its processes; the
+# list of checks is test/areas/web.mjs.
 #
-#   run-web-checks.sh [--quick]
 #   run-web-checks.sh --case CASE WHERE [N] [serve.mjs options...]
+#   run-web-checks.sh --page NAME [serve.mjs options...] PAGE
+#   run-web-checks.sh --interrupted INT|TERM
 #
-# The first form runs every check; --quick skips the cases that need a page.
-# The second runs cases/CASE.json N times (default 1) in WHERE (worker or
-# page) and reports each run's status, for example
+# --case runs cases/CASE.json N times (default 1) in WHERE (worker or page) and
+# reports each run's status, for example
 #   run-web-checks.sh --case e-1plus1 worker 10
-#
+# CASE32 and CASE64 run CASE at that memory width. Besides the cases:
 #   --case persist worker   reload, crash and offline Pkg in a kept profile
 #   --case persist-reload worker   write and verify after reopening, in a kept profile
 #   --case persist-store worker   filesystem only, no Julia installation
 #   --case packaged-store worker  delayed metadata and split-image digest relay
+# A run's log is $WORK/case-CASE-WHERE-I.log and its output $WORK/case-CASE-WHERE-I.out.
+# --page serves PAGE (paths under /h are this repository, under /t test/web) with a
+# fresh profile; its log is $WORK/NAME.log. --interrupted ends a running --case hang
+# the way a terminal (INT, to its process group) or a supervisor (TERM) does, and
+# checks it exits 130 or 143 with none of its browser's processes left.
 #
 # Environment:
 #   BROWSER    browser executable (Chromium, or Firefox if its name says so)
@@ -29,9 +34,8 @@
 #   JIT_BUNDLE   optional reusable tar for JIT_INSTALL
 #   LOOP64     the directory holding julia.wasm that ../loop-poll/check.sh links
 #              at wasm64 (its OUT/wasm64-O2-register)
-#   FIXTURES64 directory from build-fixtures.sh, for the fatal task stack case
-#   WEB_EXTENDED   set to 1 to run additional file, memory and signal cases.
-#              Set FIXTURES32 to the wasm32 output of build-fixtures.sh as well.
+#   FIXTURES32, FIXTURES64  directories of fixture modules (test/fixtures.mk) of
+#              that width, served at /fixtures32 and /fixtures64
 #
 # Every server runs as a child this script waits for, records its browser's
 # process group in $WORK/pids, and must leave none of the browser's
@@ -41,18 +45,20 @@
 
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-quick=0 one=
-if [ "${1:-}" = --quick ]; then quick=1; shift
-elif [ "${1:-}" = --case ]; then one=$2; one_where=$3; shift 3
-  one_n=1; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then one_n=$1; shift; fi
-fi
+one= page= interrupted=
+case ${1:-} in
+  --case) one=$2; one_where=$3; shift 3
+    one_n=1; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then one_n=$1; shift; fi ;;
+  --page) page=$2; shift 2 ;;
+  --interrupted) interrupted=$2; shift 2 ;;
+  *) sed -n '7,9s/^# *//p' "$0" >&2; exit 2 ;;
+esac
 if [[ -z ${BROWSER:-} ]] || ! type -P -- "$BROWSER" >/dev/null || [[ -d $BROWSER ]]; then
   echo 'SKIP: web checks require an executable BROWSER'
   exit 0
 fi
 case $one in
-  '') : "${INSTALL:?}" "${LOOP64:?}" "${FIXTURES64:?}" ;;
-  hang) ;;
+  ''|hang) ;;
   jit-install|jit-install-csp|jit-install-throw)
     if [[ -z ${JIT_INSTALL:-} || ! -f $JIT_INSTALL/bin/julia.wasm ]]; then
       printf '%s: requires $JIT_INSTALL/bin/julia.wasm\n' "$one" >&2
@@ -72,8 +78,7 @@ if [[ ${INSTALLED_WEB_HOST:-0} == 1 ]]; then
   host=$(realpath "${INSTALL:?}/share/wasi-host") || exit 2
   host_maps=(--map=h/test/web=. --map=h="$host")
 fi
-if [[ ${WEB_EXTENDED:-0} == 1 && -z $one ]]; then : "${FIXTURES32:?}" "${FIXTURES64:?}"; fi
-if [[ -n ${INSTALL:-} && $one != persist-store && $one != packaged-store && $one != hang && $one != spin-compiled64 && $one != stack-canary64 &&
+if [[ -n ${INSTALL:-} && -n $one && $one != persist-store && $one != packaged-store && $one != hang && $one != spin-compiled64 && $one != stack-canary64 &&
       $one != fatal-stack-task && $one != jit-install* ]]; then
   if [[ -z ${BUNDLE:-} || ! -f $BUNDLE ]]; then
     BUNDLE=${BUNDLE:-"$WORK/julia-share.tar"}
@@ -81,7 +86,7 @@ if [[ -n ${INSTALL:-} && $one != persist-store && $one != packaged-store && $one
   fi
   inputs+=(--map=bin-cached="$(realpath "$INSTALL/bin")" --file=/b/julia-share.tar="$(realpath "$BUNDLE")")
 fi
-if [[ -n ${JIT_INSTALL:-} && ( -z $one || $one == jit-install* ) ]]; then
+if [[ -n ${JIT_INSTALL:-} && $one == jit-install* ]]; then
   if [[ -z ${JIT_BUNDLE:-} || ! -f $JIT_BUNDLE ]]; then
     JIT_BUNDLE=${JIT_BUNDLE:-"$WORK/jit-share.tar"}
     tar --dereference --format=gnu --owner=0 --group=0 -cf "$JIT_BUNDLE" -C "$JIT_INSTALL" share/julia || exit 2
@@ -219,8 +224,6 @@ check_services() {
   return $bad
 }
 
-wheres() { if [ $quick = 1 ]; then echo worker; else echo worker page; fi; }
-
 persistent_cases() {
   local where=$1
   shift
@@ -280,160 +283,41 @@ if [ -n "$one" ]; then
   exit
 fi
 
-echo "== engine probe (page and worker)"
-server probe --map=t=. --timeout=300 /t/probe.html || fail "probe"
-for k in '"jspiSuspends": true' '"memory64": "ok"' '"exnref": true' '"tailCall": true'; do
-  [ "$(grep -c "$k" "$WORK/probe.log")" -eq 2 ] || fail "probe: $k in page and worker"
-done
-grep -E '"(userAgent|memory64MaxPagesReached|syncCompile8.1MiB|atomicsWait|opfsSyncAccess)"' "$WORK/probe.log" | sed 's/^/  /'
-
-echo "== the installed command (wasm64)"
-for where in $(wheres); do
-  serve e1-$where e-1plus1 $where || fail "e1-$where: status $?"
-  [ "$(od -An -c "$WORK/e1-$where.out" | tr -s ' ')" = " 2 \n" ] || fail "e1-$where: output is not exactly 2"
-done
-serve cold-import cold-import worker || fail "cold-import: status $?"
-serve stdin stdin worker || fail "stdin: status $?"
-[ "$(cat "$WORK/stdin.out")" = 2 ] || fail "stdin: output"
-if [ $quick = 0 ]; then
-  serve stdin-page stdin page || fail "stdin-page: status $?"
-  [ "$(cat "$WORK/stdin-page.out")" = 2 ] || fail "stdin-page: output"
-fi
-serve workload workload worker || fail "workload: status $?"
-sed 's/^/  /' "$WORK/workload.out"
-[ "$(grep -c '^CHECK [^ ]* PASS' "$WORK/workload.out")" -eq 12 ] || fail "workload: 12 checks pass"
-grep -q '^CHECKS DONE$' "$WORK/workload.out" || fail "workload: ran to the end"
-for where in $(wheres); do
-  serve interrupt-$where interrupt $where || fail "interrupt-$where: status $?"
-  [ "$(grep -c '^InterruptException$' "$WORK/interrupt-$where.out")" -eq 2 ] || fail "interrupt-$where: two InterruptExceptions"
-  grep 'STEP [37] expect' "$WORK/interrupt-$where.log" | sed "s/^/  interrupt-$where: /"
-done
-serve services services worker || fail "services: status $?"
-sed 's/^/  /' "$WORK/services.out"
-check_services services
-"$NODE" "$here/../unit/dns.mjs" > "$WORK/dns-check.log" 2>&1 || fail "dns-check: $(tail -1 "$WORK/dns-check.log")"
-tail -1 "$WORK/dns-check.log" | sed 's/^/  /'
-"$NODE" "$here/../unit/loopback.mjs" > "$WORK/loopback-check.log" 2>&1 || fail "loopback-check: $(tail -1 "$WORK/loopback-check.log")"
-tail -1 "$WORK/loopback-check.log" | sed 's/^/  /'
-
-if [[ -n ${JIT_INSTALL:-} ]]; then
-  echo "== run-time code installation"
-  for where in $(wheres); do
-    serve jit-install-$where jit-install "$where" || fail "jit-install-$where: status $?"
-  done
-  if [ "$quick" = 0 ]; then
-    for s in jit-install-csp jit-install-throw; do
-      serve "$s" "$s" page || fail "$s: status $?"
-    done
-  fi
-else
-  echo 'SKIP: jit-install, jit-install-csp, jit-install-throw (JIT_INSTALL is unset or empty)'
-fi
-
-echo "== the REPL on a terminal emulation"
-for s in repl-ctrld repl-interrupt; do
-  for where in $(wheres); do
-    serve $s-$where $s $where || fail "$s-$where: status $?"
-    grep -q 'STEP [0-9]* exit expected 0: ok' "$WORK/$s-$where.log" || fail "$s-$where: exit step"
-  done
-done
-grep -E 'STEP [0-9]+ expect "(InterruptException|julia> )"' "$WORK/repl-interrupt-worker.log" | sed 's/^/  repl-interrupt-worker: /'
-
-echo "== the engine's stack and interrupts in compiled code"
-server stack --map=h=../.. --timeout=300 /h/test/web/stack.html || fail "stack probe"
-python3 -I - "$WORK/stack.log" <<'EOF' || fail "stack probe: a JSPI bound below 64 KiB, or a recursion that did not end in a stack overflow"
-import json, re, sys
-ok = seen = 0
-for line in open(sys.argv[1]):
-    m = re.search(r'\] (page|worker) (\{.*\})$', line)
-    if not m:
-        continue
-    r = json.loads(m.group(2))
-    b = r['loaderBound']
-    print(f"  {m.group(1)}: JSPI execution stack at least {b.get('jspi')} bytes, main {b.get('main')} "
-          f"(measured in {b['ms']:.0f} ms){'; ' + str(b['errors']) if b['errors'] else ''}")
-    seen += 1
-    ok += b.get('jspi', 0) >= 65536 and r['main']['allOverflowed'] and r['jspi']['allOverflowed']
-sys.exit(0 if seen == 2 and ok == 2 else 1)
-EOF
-serve overflow overflow worker || fail "overflow: status $?"
-sed 's/^/  overflow: /' "$WORK/overflow.out"
-for s in overflow-copy-task overflow-copy-root; do
-  serve $s $s worker || fail "$s: status $?"
-done
-serve fatal-stack-task fatal-stack-task worker || fail "fatal-stack-task: status $?"
-grep -q 'unexpected task return' "$WORK/fatal-stack-task.out" && fail "fatal-stack-task: task resumed"
-serve stack-given e-1plus1 worker --query="case=/h/test/web/cases/e-1plus1.json&where=worker&engineStack=524288" \
-  || fail "stack-given: status $?"
-grep -q 'engine stack 524288 bytes (given)' "$WORK/stack-given.log" || fail "stack-given: the given value was not passed"
-serve stack-unusable e-1plus1 worker --query="case=/h/test/web/cases/e-1plus1.json&where=worker&engineStack=4096"
-grep -q 'engineStack 4096: the runtime uses 65536 to 1073741824 bytes' "$WORK/stack-unusable.log" \
-  || fail "stack-unusable: a value the runtime ignores was not refused"
-
-echo "== an interrupt ends a call-free loop compiled into the image, in a worker"
-serve spin spin-compiled64 worker || fail "spin: status $?"
-
-echo "== compiled recursion through 96 KiB frames: StackOverflowError, the canary below the stack limit intact, in a worker"
-serve canary stack-canary64 worker || fail "canary: status $?"
-grep -E '^(big|after big)' "$WORK/canary.out" | sed 's/^/  canary: /'
-
-echo "== cross-origin isolated: SharedArrayBuffer and Atomics.wait in a worker; the module unchanged"
-server probe-iso --map=t=. --isolate --timeout=300 /t/probe.html || fail "probe (isolated)"
-grep -q '"crossOriginIsolated": true' "$WORK/probe-iso.log" || fail "isolated: crossOriginIsolated"
-grep -E '"atomicsWait"' "$WORK/probe-iso.log" | sed 's/^/  /'
-serve e1-isolated e-1plus1 worker --isolate || fail "e1-isolated: status $?"
-[ "$(cat "$WORK/e1-isolated.out")" = 2 ] || fail "e1-isolated: output"
-
-if [ "${WEB_EXTENDED:-0}" = 1 ]; then
-  echo "== shared file mappings, file watch refusal, memory pressure and signal dispositions"
-  for s in file-mapping file-watch gc-ceiling32 gc-ceiling64 signal-dispositions signal-default-term signal-default-pipe signal-self-int \
-      signal-watch{,-terminal,-close-hup,-close-term,-observe-hup,-observe-term}{32,64} \
-      signal-watch-{open-exit,close-before-poll,reopen-before-poll,libc-dispositions,callback-close}{32,64}; do
-    for where in $(wheres); do
-      serve "$s-$where" "$s" "$where" --timeout=150 || fail "$s-$where: status $?"
-    done
-  done
-fi
-
-echo "== the harness ends the browser's whole process tree"
-server reap-timeout --map=h=../.. --timeout=8 /h/test/web/hang.html
-rc=$?
-echo "  induced timeout: status $rc; $(grep -o 'browser process tree: [0-9]* left' "$WORK/reap-timeout.log")"
-[ $rc -eq 124 ] || fail "reap-timeout: status $rc, not 124"
-# A run interrupted the way a terminal does (SIGINT to its process group)
-# and the way a supervisor does (SIGTERM to the runner).
-for sig in INT TERM; do
-  nested=$WORK/interrupted-$sig
-  rm -rf "$nested"
-  set -m
-  starting=1
-  WORK=$nested "$0" --case hang worker > "$WORK/interrupted-$sig.log" 2>&1 &
-  track_check "$!"
-  set +m
-  g=
-  for i in $(seq 150); do
-    g=$(cat "$nested"/pids/* 2> /dev/null)
-    [ -n "$g" ] && [ "$(pgrep -g "$g" | wc -l)" -ge 3 ] && break
-    sleep 0.2
-  done
-  had=0; [ -n "$g" ] && had=$(pgrep -g "$g" | wc -l)
-  sleep 1
-  if [ $sig = INT ]; then kill -INT -- "-$current"; else kill -TERM "$current"; fi
-  wait "$current"
+if [ -n "$page" ]; then
+  server "$page" "$@"
   rc=$?
-  current=
-  sleep 0.5
-  left=$(left_in "$nested")
-  echo "  runner interrupted by SIG$sig: status $rc; its browser had $had processes, $left left"
-  [ "$had" -ge 3 ] || fail "interrupted-$sig: the browser did not start"
-  [ "$left" -eq 0 ] || fail "interrupted-$sig: $left browser processes left"
-  [ $rc -eq "$([ $sig = INT ] && echo 130 || echo 143)" ] || fail "interrupted-$sig: status $rc"
-  nested=
-done
-
-[ "$(left_in)" -eq 0 ] || fail "browser processes are still running"
-if pgrep -u "$(id -u)" -f "$WORK/profiles" > /dev/null; then fail "a browser is still running"; fi
-if [ ${#failures[@]} -gt 0 ]; then
-  echo "${#failures[@]} failed:"; printf '  %s\n' "${failures[@]}"; exit 1
+  grep -E 'started in|done:|FAILED|failed|error|exited|left' "$WORK/$page.log" | sed "s/^/  $page: /"
+  exit $rc
 fi
-echo "all web checks passed"
+
+# A run interrupted the way a terminal does (SIGINT to its process group)
+# or the way a supervisor does (SIGTERM to the runner).
+sig=$interrupted
+[[ $sig == INT || $sig == TERM ]] || { echo "--interrupted INT or TERM" >&2; exit 2; }
+nested=$WORK/interrupted-$sig
+rm -rf "$nested"
+set -m
+starting=1
+WORK=$nested "$0" --case hang worker > "$WORK/interrupted-$sig.log" 2>&1 &
+track_check "$!"
+set +m
+g=
+for i in $(seq 150); do
+  g=$(cat "$nested"/pids/* 2> /dev/null)
+  [ -n "$g" ] && [ "$(pgrep -g "$g" | wc -l)" -ge 3 ] && break
+  sleep 0.2
+done
+had=0; [ -n "$g" ] && had=$(pgrep -g "$g" | wc -l)
+sleep 1
+if [ $sig = INT ]; then kill -INT -- "-$current"; else kill -TERM "$current"; fi
+wait "$current"
+rc=$?
+current=
+sleep 0.5
+left=$(left_in "$nested")
+nested=
+echo "runner interrupted by SIG$sig: status $rc; its browser had $had processes, $left left"
+[ "$had" -ge 3 ] || fail "the browser did not start"
+[ "$left" -eq 0 ] || fail "$left browser processes left"
+[ $rc -eq "$([ $sig = INT ] && echo 130 || echo 143)" ] || fail "status $rc"
+[ ${#failures[@]} -eq 0 ]

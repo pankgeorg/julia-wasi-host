@@ -16,7 +16,8 @@ The static imports reachable from run.mjs are listed in node-inputs.
 Reproducible image builds skip both dynamic package-image imports.
 
 With Node 24 on PATH and JULIA_SOURCE set to Julia's checkout, run
-`./check contract`. See [the test index](TESTS.md) for individual drivers.
+`./check unit` for the host's modules, or `./check` for every test whose
+inputs are given. See [the tests](TESTS.md) for the inputs and for one test.
 
 ## Distribution
 
