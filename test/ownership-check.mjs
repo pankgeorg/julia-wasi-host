@@ -7,7 +7,9 @@ import { nodeSystem } from '../node.mjs';
 import { uvHost } from '../uv.mjs';
 import { webSystem } from '../web.mjs';
 
-const STAT = 31, CHOWN = 33, PATH_EMPTY = 2;
+import { OP } from "../abi.mjs";
+const { STAT, CHOWN } = OP;
+const PATH_EMPTY = 2;
 const synthetic = 65534;
 const unchanged = 0xffffffff;
 const is64 = process.argv[2] === '64';

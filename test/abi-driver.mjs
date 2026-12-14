@@ -21,6 +21,7 @@ import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 
 const [hostDir, file, mode] = process.argv.slice(2);
+const { OP, IO_SYNC } = await import(pathToFileURL(hostDir + "/abi.mjs"));
 const problems = [];
 let memory = null;
 
@@ -61,7 +62,7 @@ WebAssembly.Instance = function (module, imports) {
     const io = ns.io;
     if (typeof io !== 'function') continue;
     ns.io = (op, req, reqLen, res, resCap, token) => {
-      if ((op & 0x7fffffff) !== 30) return io(op, req, reqLen, res, resCap, token);
+      if ((op & ~IO_SYNC) !== OP.EVENTS) return io(op, req, reqLen, res, resCap, token);
       return checked('io(EVENTS)', res, Math.floor(count(resCap) / 24),
         () => io(op, req, reqLen, res, resCap, token));
     };

@@ -168,6 +168,7 @@ export async function isolated(hostDir, called) {
     });
   }
   for (const m of mods.values()) await m.evaluate();
+  const { OP } = mods.get("./abi.mjs").namespace;
   const { Kernel, Memory, PipeEnd, FT } = mods.get('./kernel.mjs').namespace;
   const { wasi, FileDesc, fileId } = mods.get('./wasi.mjs').namespace;
   const { uvHost } = mods.get('./uv.mjs').namespace;
@@ -249,10 +250,10 @@ export async function isolated(hostDir, called) {
     let r;
     try { r = w.fd_read(0, 16, 1, 24); } catch (e) { r = e.name; }
     expect('fd_read of an empty pipe (plain)', r, 'SuspendError');
-    expect('io(SYSINFO)', uv.imports.io(25, 0, 0, 3072, 144, 0n), 0);
+    expect('io(SYSINFO)', uv.imports.io(OP.SYSINFO, 0, 0, 3072, 144, 0n), 0);
     expect('hostname', mem.cstr(3072 + 80), 'isolated');
-    expect('io(PIPE)', uv.imports.io(11, 0, 0, 3300, 8, 0n), 0);
-    expect('io(EVENTS)', uv.imports.io(30, 0, 0, 3400, 240, 0n), 0);
+    expect('io(PIPE)', uv.imports.io(OP.PIPE, 0, 0, 3300, 8, 0n), 0);
+    expect('io(EVENTS)', uv.imports.io(OP.EVENTS, 0, 0, 3400, 240, 0n), 0);
     uv.dispose();
     k.closeAll();
   } catch (e) {
