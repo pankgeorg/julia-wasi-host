@@ -67,6 +67,10 @@ Path(sys.argv[1]).write_text(json.dumps({"config": config, "steps": [{"exit": 0,
 PY
 
 flags=()
+# A split command's data files are fetched beside it.
+for data in "$WASM_MODULE".data.*; do
+    [[ -f $data ]] && flags+=("--file=/${data##*/}=$data")
+done
 if [[ $(basename "$BROWSER") != *firefox* ]]; then
     flags+=(--browser-flag=--proxy-server=http://127.0.0.1:9 --browser-flag=--disable-quic)
 fi
