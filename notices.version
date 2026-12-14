@@ -1,0 +1,3 @@
+NOTICES_WASI_BRANCH := main
+NOTICES_WASI_SHA1 := 7d37d71286aedfa9aaff2315372b0305060a0354
+NOTICES_WASI_GIT_URL := $(or $(WASI_NOTICES_GIT_URL),https://github.com/pankgeorg/julia-wasi-notices.git)

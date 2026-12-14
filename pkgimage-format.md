@@ -446,8 +446,8 @@ inputs that a rejection entry does not override.
 Run the fixture with Node 24 from the Julia tree.
 
 ```sh
-node contrib/wasi-host/test/pkgimage-format/check.mjs
-node contrib/wasi-host/test/pkgimage-format/check.mjs --emit /path/to/vectors
+node test/pkgimage-format/check.mjs
+node test/pkgimage-format/check.mjs --emit /path/to/vectors
 ```
 
 The first invocation reproduces and compares all golden files byte for byte.

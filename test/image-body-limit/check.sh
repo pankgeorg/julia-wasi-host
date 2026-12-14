@@ -35,7 +35,7 @@ shift 2
 modes=("$@")
 [[ ${#modes[@]} -eq 0 ]] && modes=(outline split omit mixed)
 here=$(realpath "$(dirname "$0")")
-tree=$(realpath "$here/../../../..")
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 cli="$build/cli"
 setting() {
     make -s --no-print-directory -C "$cli" "print-$1" | sed -n "s/^$1=//p"
@@ -88,7 +88,7 @@ build() {
     # The guest sees one image root, as a staged image's producer does, so
     # that the runner makes its output reproducible.
     python3 "$helper" guest "$dest" "$dest/guest.log" "$tree" "$tree/Compiler" \
-        "$tree/contrib/wasi-host/launcher.sh" --node "$node" "$tree/contrib/wasi-host/run.mjs" \
+        "$here/../../launcher.sh" --node "$node" "$here/../../run.mjs" \
         --reproducible-image --env=JULIA_NUM_THREADS=1 \
         --image-dir="@WASI_STAGE_SOURCES@::/image" --image-dir="@WASI_STAGE_OUTPUT@::/image/output" \
         --image-dir="$here::/image/fixture" --image-dir="$dest/input::/image/input" \
@@ -139,8 +139,8 @@ calls() {
 run() {
     local dest=$1
     shift
-    (cd "$tree/base" && "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-        "$tree/contrib/wasi-host/run.mjs" --env=JULIA_NUM_THREADS=1 --dir="$here::/fixture" \
+    (cd "$tree/base" && "$here/../../launcher.sh" --node "$node" \
+        "$here/../../run.mjs" --env=JULIA_NUM_THREADS=1 --dir="$here::/fixture" \
         "$dest/command/julia.wasm" --startup-file=no --compile=min /fixture/run.jl "$@") | tee "$dest/run.log"
 }
 

@@ -20,13 +20,13 @@ depot() {
 }
 depot original
 mkdir -p original/sources
-cp -R "$here/packages/"* "$here/../guest-jit-precompile/packages/PCWeak" original/sources/
+cp -R "$here/../../pkgimage-builder/guest-pkgimage-worlds/"* "$here/../../pkgimage-builder/guest-jit-precompile/PCWeak" original/sources/
 "$exe" --startup-file=no --pkgimages=no --compiled-modules=yes -e 'using WorldPkg, PCWeak'
-"$exe" --startup-file=no --compile=no --pkgimages=no --compiled-modules=existing "$producer/modules.jl" > modules.txt
+"$exe" --startup-file=no --compile=no --pkgimages=no --compiled-modules=existing "$here/../../pkgimage-builder/modules.jl" > modules.txt
 for name in WorldDep WorldPkg PCWeak; do
     files=(original/compiled/*/"$name"/*.ji)
     [[ ${#files[@]} == 1 && -f ${files[0]} ]]
-    python3 "$producer/inputs.py" "$exe" "$build" "${files[0]}" "original/sources/$name" > "$name.json"
+    python3 "$here/../../pkgimage-builder/inputs.py" "$exe" "$build" "${files[0]}" "original/sources/$name" > "$name.json"
 done
 "${node[@]}" "$here/build.mjs" "$exe"
 (cd original && sha256sum compiled/*/*/*.ji > ../hashes)

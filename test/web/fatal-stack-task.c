@@ -1,8 +1,8 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
 #include <stdio.h>
-#include "../../../../src/support/platform.h"
-#include "../../../../src/wasm-host.h"
+#include "support/platform.h"
+#include "wasm-host.h"
 
 static unsigned recurse(void);
 static unsigned (*volatile next_call)(void) = recurse;

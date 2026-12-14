@@ -1,5 +1,6 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
+import { validWidth } from './abi.mjs';
 import { hasImagePrefix, IMAGE_PREFIX_SIZE } from './image-data.mjs';
 import { decodeChunk, checkChunkRuntime, omissionReasons, validateSignature } from './pkgimage-chunk.mjs';
 import {
@@ -74,7 +75,7 @@ function bytesRef(value, cap, min = 1) {
 }
 
 function width(value) {
-  requireImage(value === 32 || value === 64, 'WIDTH', 'unsupported target width');
+  requireImage(validWidth(value), 'WIDTH', 'unsupported target width');
 }
 
 function target(value) {

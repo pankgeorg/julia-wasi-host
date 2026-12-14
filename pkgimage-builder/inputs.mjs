@@ -6,8 +6,8 @@ import { names } from './graph.mjs';
 
 export function directory({ name, version }) {
   if (version === '0.1.1' || name === 'MissingLib') return join(import.meta.dirname, 'fixtures', name);
-  return join(import.meta.dirname, '../test',
-    name.startsWith('PC') ? 'guest-jit-precompile' : 'guest-pkgimage-worlds', 'packages', name);
+  return join(import.meta.dirname,
+    name.startsWith('PC') ? 'guest-jit-precompile' : 'guest-pkgimage-worlds', name);
 }
 
 export function inputs({ graph, root, key, requestRecord }, runtimeRecord) {

@@ -11,7 +11,7 @@ import { ExitStatus } from '../kernel.mjs';
 import { emit, hash } from '../pkgimage-emit.mjs';
 import { decodeChunk, decodeRecord } from '../pkgimage-format.mjs';
 import { packageImage } from '../pkgimage-load.mjs';
-import { witness } from '../test/guest-pkgimage-browser/witness.mjs';
+import { witness } from './witness.mjs';
 import { offline } from './sandbox.mjs';
 import { crc32c, dashed } from './sources.mjs';
 
@@ -99,7 +99,7 @@ async function produce() {
   ji.writeUInt32LE(crc32c(ji.subarray(0, -4)), ji.length - 4);
   if (mode === 'prepare') {
     await run(filesystem(), ['--pkgimages=no', '--compile=no'],
-      read(new URL('../test/guest-pkgimage-emit/modules.jl', import.meta.url), 'utf8'));
+      read(new URL('./modules.jl', import.meta.url), 'utf8'));
     return { ji, modules: output };
   }
   const clean = filesystem(ji);

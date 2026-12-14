@@ -183,8 +183,8 @@ serve() {
     rc=$?
   else
     server "$n" "${host_maps[@]}" "${inputs[@]}" --out="$WORK/$n.out" \
-      --file=/base/boot.jl=../../../../base/boot.jl \
-      --file=/base/optimized_generics.jl=../../../../base/optimized_generics.jl \
+      --file=/base/boot.jl=${JULIA_SOURCE:?}/base/boot.jl \
+      --file=/base/optimized_generics.jl=${JULIA_SOURCE:?}/base/optimized_generics.jl \
       --timeout=900 --query="case=/h/test/web/cases/$c.json&where=$where" "$@" /h/test/web/run.html
     rc=$?
   fi

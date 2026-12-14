@@ -5,7 +5,8 @@ import { Desc, E, FT, KIND, POLL } from './kernel.mjs';
 // The result of a command is immediate. A descriptor reports readiness for
 // operations that would otherwise block. Counts and descriptors are biased by
 // two because the libuv transport reserves one for pending synchronous calls.
-export const HTTP_IO = 44;
+import { OP } from './abi.mjs';
+export const HTTP_IO = OP.HTTP;
 const CMD = { PROBE: 0, OPEN: 1, HEAD: 2, READ: 3, WRITE: 4, ABORT: 5 };
 const HTTP_V1 = 0x485401;
 const MAX_HEAD = 64 * 1024;

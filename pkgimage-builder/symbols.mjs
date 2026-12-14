@@ -1,6 +1,6 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
-import { helper } from '../../pkgimage-emit.mjs';
+import { helper } from '../pkgimage-emit.mjs';
 
 export function symbols(bits) {
   const word = bits === 64 ? 'j' : 'i';

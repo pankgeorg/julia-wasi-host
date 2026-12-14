@@ -19,7 +19,7 @@
 # WIDTH=32 runs every case at wasm32 instead of wasm64.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-tree=$(cd "$here/../../../.." && pwd)
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 if [[ $# -lt 2 || ( $1 == - && -z ${LLVM_CONFIG:-} ) ]]; then
     echo "usage: [LLVM_CONFIG=...] [WIDTH=32|64] $0 NATIVE_BUILD|- SCRATCH [case.ll ...]" >&2
     exit 2

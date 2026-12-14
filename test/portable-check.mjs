@@ -23,7 +23,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import process from 'node:process';
 
-const PORTABLE = ['kernel.mjs', 'wasi.mjs', 'http.mjs', 'uv.mjs'];
+const PORTABLE = ['abi.mjs', 'kernel.mjs', 'wasi.mjs', 'http.mjs', 'uv.mjs'];
 
 // The services, `sys.NAME`. Asynchronous ones report through callbacks;
 // errors are -errno with the values of kernel.mjs (E).

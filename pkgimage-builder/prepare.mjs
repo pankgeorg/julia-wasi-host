@@ -17,7 +17,7 @@ const { ji, modules } = await worker({ scratch, wasm: exe + '.wasm' }, { ...job,
 writeFileSync(scratch + '/modules.txt', modules);
 writeFileSync(scratch + '/probe.ji', ji);
 const file = scratch + '/release.json';
-const info = JSON.parse(execFileSync('python3', [resolve(import.meta.dirname, '../test/guest-pkgimage-emit/inputs.py'),
+const info = JSON.parse(execFileSync('python3', [resolve(import.meta.dirname, './inputs.py'),
   exe, build, 'probe.ji', directory(root)], { cwd: scratch }));
 const dir = prefix + '/share/julia/stdlib/v1.14';
 info.stdlib = globSync('*/Project.toml', { cwd: dir }).sort().map(path => [path, readFileSync(dir + '/' + path, 'utf8')]);

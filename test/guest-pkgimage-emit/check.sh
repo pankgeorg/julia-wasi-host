@@ -24,7 +24,7 @@ prepare() {
     local caches=("$JULIA_DEPOT_PATH"/compiled/*/"$package"/*.ji)
     [[ ${#caches[@]} == 1 && -f ${caches[0]} ]]
     cache=${caches[0]}
-    python3 "$here/inputs.py" "$exe" "$build" "$cache" "$JULIA_DEPOT_PATH/sources/$package" > "$prefix.json"
+    python3 "$here/../../pkgimage-builder/inputs.py" "$exe" "$build" "$cache" "$JULIA_DEPOT_PATH/sources/$package" > "$prefix.json"
     "$NODE" "$here/records.mjs" "$cache" "$prefix"
 }
 create_leaf() {
@@ -32,11 +32,11 @@ create_leaf() {
     shift
     depot "$path"
     mkdir -p "$path/sources"
-    cp -R "$here/../guest-jit-precompile/packages/PCLeaf" "$path/sources/"
+    cp -R "$here/../../pkgimage-builder/guest-jit-precompile/PCLeaf" "$path/sources/"
     "$exe" --startup-file=no --pkgimages=no --compiled-modules=yes "$@" -e 'using PCLeaf'
 }
 create_leaf original
-"$exe" --startup-file=no --compile=no --pkgimages=no --compiled-modules=existing "$here/modules.jl" > modules.txt
+"$exe" --startup-file=no --compile=no --pkgimages=no --compiled-modules=existing "$here/../../pkgimage-builder/modules.jl" > modules.txt
 prepare PCLeaf leaf
 (cd original && sha256sum compiled/*/PCLeaf/*.ji > ../hashes)
 "${emit[@]}" "$exe" "$cache" leaf.runtime leaf.request first

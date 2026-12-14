@@ -12,7 +12,7 @@
 set -u
 WORK=$(mkdir -p "$1" && cd "$1" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
-CHECK="$HERE/../../check-wasm-locals.py"
+CHECK="${JULIA_SOURCE:?}/contrib/check-wasm-locals.py"
 AR=${AR:-$(dirname "$NM")/llvm-ar}
 failed=0
 

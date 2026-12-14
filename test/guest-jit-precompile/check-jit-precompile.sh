@@ -20,7 +20,7 @@ lean=${2:+$(realpath "$2")}
 out=$(realpath -m "${WASI_JIT_OUTPUT:-$(mktemp -d)}")
 rm -rf "$out/pkgs" "$out/env" "$out/depot"
 mkdir -p "$out/env" "$out/depot"
-cp -r "$here/packages" "$out/pkgs"
+cp -r "$here/../../pkgimage-builder/guest-jit-precompile" "$out/pkgs"
 cat > "$out/env/Project.toml" <<TOML
 [deps]
 PCMid = "2df62d77-a582-4ff8-a052-66fedd0a76cb"

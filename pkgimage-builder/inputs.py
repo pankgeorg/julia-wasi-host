@@ -6,12 +6,13 @@
 import hashlib
 import json
 import mmap
+import os
 from pathlib import Path
 import runpy
 import sys
 
 here = Path(__file__).resolve().parent
-tree = here.parents[3]
+tree = Path(os.environ["JULIA_SOURCE"])
 split = runpy.run_path(str(tree / "contrib/wasm-split-data.py"))
 exe, build, cache, package = map(Path, sys.argv[1:])
 link = build / "cli/wasm-release"
@@ -82,6 +83,6 @@ release = dict(variant="jit", code=code, imageData=image, split=None,
                libraries=libraries, installerVersion=1, formatVersion=1, symbolMapVersion=1)
 entry = package / "src" / (package.name + ".jl")
 request = dict(workload=digest(entry), compiler=digest(build / "usr/lib/libjulia-codegen.a"),
-               llvm=digest(tree / "deps/llvm.version"), recipe=digest(here.parents[1] / "pkgimage-emit.mjs"))
+               llvm=digest(tree / "deps/llvm.version"), recipe=digest(here.parent / "pkgimage-emit.mjs"))
 print(json.dumps(dict(release=release, request=request, tree=git_tree(package).hex(),
                       source=digest(package / "Project.toml", entry))))

@@ -13,7 +13,7 @@ import { instantiate } from '../run.mjs';
 import { webSystem } from '../web.mjs';
 import { boot, loadImage, start } from '../web-run.mjs';
 
-const splitter = fileURLToPath(new URL('../../wasm-split-data.py', import.meta.url));
+const splitter = join(process.env.JULIA_SOURCE, 'contrib/wasm-split-data.py');
 const runner = fileURLToPath(new URL('../run.mjs', import.meta.url));
 const here = mkdtempSync(join(tmpdir(), 'split-image-'));
 const header = [0, 97, 115, 109, 1, 0, 0, 0];

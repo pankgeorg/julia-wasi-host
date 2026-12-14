@@ -17,7 +17,7 @@ unset JULIA_WASM_COMPILE_ALL JULIA_WASM_TIER_THRESHOLD JULIA_WASM_TIER_LOOPS
 ulimit -S -s 24576
 node=("$NODE" --stack-size=20480 --wasm-stack-switching-stack-size=20480)
 uuid=c35602ea-71de-4f12-9978-bb6b11c3406e
-leaf=contrib/wasi-host/test/guest-jit-precompile/packages/PCLeaf
+leaf=pkgimage-builder/guest-jit-precompile/PCLeaf
 tree=$(git -C "$here" rev-parse "HEAD:$leaf")
 export JULIA_DEPOT_PATH=$PWD/depot JULIA_LOAD_PATH=$PWD/project:@stdlib
 mkdir project
@@ -26,15 +26,15 @@ printf 'manifest_format = "2.0"\n\n[[deps.PCLeaf]]\ngit-tree-sha1 = "%s"\nuuid =
 slug=$("$exe" --startup-file=no --compile=no -e 'print(Base.version_slug(Base.UUID(ARGS[1]), Base.SHA1(ARGS[2])))' "$uuid" "$tree")
 mkdir -p "$JULIA_DEPOT_PATH/packages/PCLeaf"
 package="$JULIA_DEPOT_PATH/packages/PCLeaf/$slug"
-cp -R "$here/../guest-jit-precompile/packages/PCLeaf" "$package"
+cp -R "$here/../../pkgimage-builder/guest-jit-precompile/PCLeaf" "$package"
 "$exe" --startup-file=no --pkgimages=no --compiled-modules=yes -e 'using PCLeaf'
 cache=("$JULIA_DEPOT_PATH"/compiled/*/PCLeaf/*.ji)
 [[ ${#cache[@]} == 1 && -f $cache ]]
-"$exe" --startup-file=no --pkgimages=no --compiled-modules=existing --compile=no "$producer/modules.jl" > modules.txt
+"$exe" --startup-file=no --pkgimages=no --compiled-modules=existing --compile=no "$here/../../pkgimage-builder/modules.jl" > modules.txt
 # The N5 helper names the entry source after the input directory basename.
 mkdir -p records
 ln -s "$package" records/PCLeaf
-python3 "$producer/inputs.py" "$exe" "$build" "$cache" "$PWD/records/PCLeaf" > leaf.json
+python3 "$here/../../pkgimage-builder/inputs.py" "$exe" "$build" "$cache" "$PWD/records/PCLeaf" > leaf.json
 "$NODE" "$producer/records.mjs" "$cache" leaf
 "${node[@]}" "$host/pkgimage-emit.mjs" "$exe" "$cache" leaf.runtime leaf.request "$cache.wasm"
 cp leaf.runtime "$cache.wasm/runtime.bin"

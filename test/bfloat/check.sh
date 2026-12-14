@@ -7,7 +7,7 @@ cfg=${LLVM_CONFIG:-llvm-config}
 bin=$("$cfg" --bindir)
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-"${CXX:-g++}" $("$cfg" --cxxflags) -I"$here/../../../../src" "$here/driver.cpp" \
+"${CXX:-g++}" $("$cfg" --cxxflags) -I"${JULIA_SOURCE:?}/src" "$here/driver.cpp" \
     $("$cfg" --ldflags --libs core irreader transformutils --system-libs) \
     -Wl,-rpath,"$("$cfg" --libdir)" -o "$out/driver"
 

@@ -5,20 +5,8 @@
 // the libuv import module, in-memory pipes, and waiting for state changes.
 // Nothing here uses a Node API.
 
-export const ERRNO_NAMES = [
-  'SUCCESS', '2BIG', 'ACCES', 'ADDRINUSE', 'ADDRNOTAVAIL', 'AFNOSUPPORT', 'AGAIN',
-  'ALREADY', 'BADF', 'BADMSG', 'BUSY', 'CANCELED', 'CHILD', 'CONNABORTED',
-  'CONNREFUSED', 'CONNRESET', 'DEADLK', 'DESTADDRREQ', 'DOM', 'DQUOT', 'EXIST',
-  'FAULT', 'FBIG', 'HOSTUNREACH', 'IDRM', 'ILSEQ', 'INPROGRESS', 'INTR', 'INVAL',
-  'IO', 'ISCONN', 'ISDIR', 'LOOP', 'MFILE', 'MLINK', 'MSGSIZE', 'MULTIHOP',
-  'NAMETOOLONG', 'NETDOWN', 'NETRESET', 'NETUNREACH', 'NFILE', 'NOBUFS', 'NODEV',
-  'NOENT', 'NOEXEC', 'NOLCK', 'NOLINK', 'NOMEM', 'NOMSG', 'NOPROTOOPT', 'NOSPC',
-  'NOSYS', 'NOTCONN', 'NOTDIR', 'NOTEMPTY', 'NOTRECOVERABLE', 'NOTSOCK', 'NOTSUP',
-  'NOTTY', 'NXIO', 'OVERFLOW', 'OWNERDEAD', 'PERM', 'PIPE', 'PROTO',
-  'PROTONOSUPPORT', 'PROTOTYPE', 'RANGE', 'ROFS', 'SPIPE', 'SRCH', 'STALE',
-  'TIMEDOUT', 'TXTBSY', 'XDEV', 'NOTCAPABLE',
-];
-export const E = Object.fromEntries(ERRNO_NAMES.map((name, i) => [name, i]));
+import { E, pointerBits } from './abi.mjs';
+export { E, ERRNO_NAMES } from './abi.mjs';
 
 // The WASI errno for a host error carrying a POSIX code name ("ENOENT").
 export function errnoOf(error) {
@@ -105,7 +93,7 @@ export const environmentBytes = (env) => Array.isArray(env) ? env
 export class Memory {
   constructor(is64, memory) {
     this.is64 = is64;
-    this.S = is64 ? 8 : 4;
+    this.S = pointerBits(is64) / 8;
     this.memory = memory;
   }
   get buffer() { return this.memory().buffer; }

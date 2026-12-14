@@ -1,7 +1,7 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
 import { boot } from '../../web-run.mjs';
-import { witness } from '../guest-pkgimage-browser/witness.mjs';
+import { witness } from '../../pkgimage-builder/witness.mjs';
 
 self.onmessage = async ({ data: { config, mode, old, boxes } }) => {
   try {

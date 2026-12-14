@@ -20,7 +20,7 @@ export JULIA_PKG_OFFLINE=true JULIA_PKG_SERVER=$http_proxy JULIA_PKG_USE_CLI_GIT
 export JULIA_PKG_PRECOMPILE_AUTO=1 JULIA_LOAD_PATH="@:@stdlib"
 
 mkdir "$work/project" "$work/add"
-cp -r "$here/packages/PCLeaf" "$work/PCLeaf"
+cp -r "$here/../../pkgimage-builder/guest-jit-precompile/PCLeaf" "$work/PCLeaf"
 git -C "$work/PCLeaf" init --quiet --template=
 git -C "$work/PCLeaf" add Project.toml src
 git -C "$work/PCLeaf" -c user.name='WASI fixture' -c user.email=fixture@localhost \

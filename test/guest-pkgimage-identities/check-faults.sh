@@ -14,7 +14,7 @@ export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
 export JULIA_PKG_OFFLINE=true JULIA_PKG_SERVER=$http_proxy
 export JULIA_DEPOT_PATH=$work/depot JULIA_LOAD_PATH=$work/sources:@stdlib
 mkdir sources
-cp -R "$here"/../guest-jit-precompile/packages/{PCLeaf,PCMid} sources/
+cp -R "$here"/../../pkgimage-builder/guest-jit-precompile/{PCLeaf,PCMid} sources/
 sha256sum "$exe.wasm" | tee runtime
 "$exe" --startup-file=no --pkgimages=no --compiled-modules=yes -e 'using PCMid'
 run() {

@@ -1,6 +1,7 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
-export const CODE_INSTALL_IO = 41;
+import { OP, pointerBits, status } from './abi.mjs';
+export const CODE_INSTALL_IO = OP.CODE_INSTALL;
 const VERSION = 1;
 const HEADER = 48;
 const BINDING = 16;
@@ -8,8 +9,8 @@ const REPLY = 16;
 const CHUNK = 1024 * 1024;
 const SLOTS = 65536;
 const PROBE = 0, INSTALL = 1;
-const OK = 0, UNAVAILABLE = 1, WIDTH = 3, CHUNK_LIMIT = 4;
-const COMPILE_ERROR = 9, INSTANTIATE_ERROR = 10, PROTOCOL = 11;
+const { OK, UNAVAILABLE, WIDTH, LIMIT: CHUNK_LIMIT, COMPILE: COMPILE_ERROR,
+  INSTANTIATE: INSTANTIATE_ERROR, PROTOCOL } = status;
 
 const bindingKeys = ['', '__indirect_function_table', 'memory', '__stack_pointer', '__c_longjmp'];
 const bindingKinds = ['function', 'table', 'memory', 'global', 'tag'];
@@ -86,7 +87,7 @@ function moduleShape(view, is64, first, count, functionImports) {
   if (kind !== 9) return false;
   const elem = reader.section();
   if (elem.u32() !== 1 || elem.u32() !== 0 || elem.byte() !== (is64 ? 0x42 : 0x41) ||
-      BigInt.asUintN(is64 ? 64 : 32, elem.leb(is64 ? 64 : 32, true)) !== first ||
+      BigInt.asUintN(pointerBits(is64), elem.leb(pointerBits(is64), true)) !== first ||
       elem.byte() !== 0x0b || elem.u32() !== count) return false;
   for (let i = 0; i < count; ++i)
     if (elem.u32() !== functionImports + i) return false;
@@ -119,7 +120,7 @@ export function codeInstaller(exportsOf, is64, {
       const set = (offset, val) => reply.setBigUint64(offset, val, true);
       if (u32(0) !== VERSION || u32(44) !== 0)
         return PROTOCOL;
-      if (u32(8) !== (is64 ? 64 : 32))
+      if (u32(8) !== (pointerBits(is64)))
         return WIDTH;
 
       const op = u32(4), count = u32(12), first = u64(16);

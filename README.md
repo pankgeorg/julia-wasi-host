@@ -1,4 +1,41 @@
-# Browser storage
+# JavaScript host for Julia on WASI
+
+Node and browser adapters run Julia WebAssembly commands using WASI preview1
+and JS Promise Integration (JSPI). The portable core shares memory, descriptor
+and task handling. The package-image loader, optional builder and service
+have separate entry points.
+
+Julia pins a Git commit of this repository in `deps/wasi-host.version`.
+The WASI build fetches the snapshot by SHA. Set `WASI_HOST_DIR` to an
+absolute checkout path for development. Julia owns `cli/wasm-host.json`.
+It specifies imports, command and compiler exports, pointer widths, JSPI,
+I/O numbers and error codes. The build checks the version. After an ABI
+change review the implementation and refresh its constants with
+`node tools/contract.mjs "$JULIA_SOURCE/cli/wasm-host.json" --update`.
+The static imports reachable from run.mjs are listed in node-inputs.
+Reproducible image builds skip both dynamic package-image imports.
+
+With Node 24 on PATH and JULIA_SOURCE set to Julia's checkout, run
+`./check contract`. See [the test index](TESTS.md) for individual drivers.
+
+## Distribution
+
+Julia's WASI install stages the launcher and modules and calls this
+repository's install-receipt target to collect component licences.
+Finish the distribution here with
+
+```sh
+make distribution JULIA_SOURCE=/path/to/julia prefix=/path/to/install
+```
+
+Use the same SRCCACHE as Julia to reuse the notices.version snapshot.
+WASI_NOTICES_GIT_URL selects a mirror. WASI_NOTICES_DIR selects a local
+checkout and works without Julia sources when rendering an installed receipt.
+Pass share=/path/to/share for a custom data root. The command writes
+THIRD-PARTY-NOTICES.txt, .json and .html under share/julia. Publish the
+HTML directly or distribute the JSON with its sibling licence directory.
+
+## Browser storage
 
 Use `boot`'s `persist: [{ path, name, temporary }]` to mount a browser
 home. `path` names a guest directory and `name` is the IndexedDB database

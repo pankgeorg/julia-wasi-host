@@ -7,7 +7,7 @@ build=$(realpath "$1")
 out=$(realpath -m "$2")
 baseline=${3:-}
 here=$(realpath "$(dirname "$0")")
-tree=$(realpath "$here/../../../..")
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 cli="$build/cli"
 setting() {
     make -s --no-print-directory -C "$cli" "print-$1" | sed -n "s/^$1=//p"
@@ -25,8 +25,8 @@ mkdir -p "$out"
 run() {
     local module=$1
     shift
-    (cd "$tree/base" && "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-        "$tree/contrib/wasi-host/run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
+    (cd "$tree/base" && "$here/../../launcher.sh" --node "$node" \
+        "$here/../../run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
         "$module" --startup-file=no "$@")
 }
 

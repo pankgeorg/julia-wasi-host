@@ -3,7 +3,7 @@
 import { boot } from '../../web-run.mjs';
 import { PackageImageCache } from '../../pkgimage-web-cache.mjs';
 import rejectInstallation from '../web/jit-reject.mjs';
-import { witness } from './witness.mjs';
+import { witness } from '../../pkgimage-builder/witness.mjs';
 
 export async function run({ name, mode, project, entry, dependency, pin, boxes, traces, corrupt, leanData, mixed }) {
   const cache = new PackageImageCache(pin.runtime);

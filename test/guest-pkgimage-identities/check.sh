@@ -19,7 +19,7 @@ depot() {
 }
 depot producer
 mkdir -p producer/sources
-cp -R "$here"/../guest-jit-precompile/packages/{PCLeaf,PCMid} producer/sources/
+cp -R "$here"/../../pkgimage-builder/guest-jit-precompile/{PCLeaf,PCMid} producer/sources/
 for mod in PCNoise PCWitness; do
     printf 'module %s\nf(x::Int) = x + 1\ng(x::Int) = x + 2\nprecompile(f, (Int,))\nprecompile(g, (Int,))\nend\n' "$mod" > "producer/sources/$mod.jl"
 done

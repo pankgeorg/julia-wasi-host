@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { encodeRecord, readJiHeader } from '../../pkgimage-format.mjs';
 import { hash, leafProfile } from '../../pkgimage-emit.mjs';
-import { symbols } from './symbols.mjs';
+import { symbols } from '../../pkgimage-builder/symbols.mjs';
 
 const [cache, out] = process.argv.slice(2);
 const { release, request, tree, source } = JSON.parse(readFileSync(out + '.json'));

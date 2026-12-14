@@ -7,7 +7,7 @@ width=$1
 build=$(realpath "$2")
 out=$(realpath -m "$3")
 here=$(cd "$(dirname "$0")" && pwd)
-tree=$(cd "$here/../../.." && pwd)
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 mkdir -p "$out"
 "$WASI_TOOLCHAIN_BINDIR/clang" --target="wasm$width-wasip1" --sysroot="$WASI_SYSROOT" \
     -mexception-handling -mtail-call -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false \

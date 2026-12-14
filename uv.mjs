@@ -34,18 +34,9 @@
 
 import { E, POLL, KIND, SIG, PipeEnd, Terminated, unsigned, errnoOf, stringBytes, environmentBytes } from './kernel.mjs';
 import { resolveAt, resolvePathAt, resolveGuest, guestPreopen, openAt, cwdGuestPath, pathInMount, detachedDot } from './wasi.mjs';
-import { HTTP_IO, httpHost } from './http.mjs';
+import { httpHost } from './http.mjs';
 
-const OP = {
-  FD_LEASE: 43,
-  SOCKET: 1, BIND: 2, LISTEN: 3, CONNECT: 4, GETSOCKNAME: 5, GETPEERNAME: 6,
-  SETSOCKOPT: 7, GETSOCKOPT: 8, SENDTO: 9, RECVFROM: 10, PIPE: 11, SPAWN: 12,
-  KILL: 13, GETADDRINFO: 14, GETNAMEINFO: 15, TAKE: 16, CANCEL: 17, POLL: 18,
-  FDINFO: 19, TTY_MODE: 20, TTY_SIZE: 21, SIGNAL: 22, FS_WATCH: 23,
-  FS_UNWATCH: 24, SYSINFO: 25, DUP: 26, SHUTDOWN: 27, NREAD: 28, FORGET: 29,
-  EVENTS: 30, STAT: 31, CHMOD: 32, CHOWN: 33, ACCESS: 34, STATFS: 35, OPEN: 36,
-  MKDIR: 37, DUP2: 38, IFADDRS: 39, MCAST: 40, HOME: 42, CHDIR: 45, CWD: 46,
-};
+import { contract, OP, IO_SYNC } from './abi.mjs';
 const PATH_FOLLOW = 1, PATH_EMPTY = 2;
 const OPEN = { READ: 1, WRITE: 2, CREAT: 4, EXCL: 8, TRUNC: 16, DIRECTORY: 32, APPEND: 64, NONBLOCK: 128, SYNC: 256, DSYNC: 512 };
 const IFADDR_SIZE = 320;
@@ -53,10 +44,9 @@ const IFADDR_SIZE = 320;
 const S_IFIFO = 0o010000, S_IFSOCK = 0o140000;
 const EV = { WAKE: 0, READY: 1, DONE: 2, EXIT: 3, FS: 4 };
 const DONE = 0, PENDING = 1;
-const IO_SYNC = 0x80000000;
 const SIGNAL_MODE = { WATCHED: 1, IGNORED: 2, DEFER_DEFAULT: 4, TERMINATE: 8 };
 const FOREVER = 0xffffffffffffffffn;
-const EVENT_SIZE = 24;
+const EVENT_SIZE = contract.eventBytes;
 const ADDR_SIZE = 144;
 const AF = { 0: null, 1: 'inet', 2: 'inet6', 3: 'local' };
 const AF_WIRE = { inet: 1, inet6: 2, local: 3 };
@@ -889,7 +879,7 @@ export function uvHost({ mem, kernel, sys, is64, processes = true, env = {} }) {
 
   function io(op, req, reqLen, res, resCap, token) {
     const code = (op & ~IO_SYNC) >>> 0;
-    if (code === HTTP_IO) return http ? http(unsigned(req), unsigned(reqLen), unsigned(res), unsigned(resCap)) : -E.NOSYS;
+    if (code === OP.HTTP) return http ? http(unsigned(req), unsigned(reqLen), unsigned(res), unsigned(resCap)) : -E.NOSYS;
     const h = handlers[code];
     if (!h) return -E.NOSYS;
     token = BigInt.asUintN(64, token);

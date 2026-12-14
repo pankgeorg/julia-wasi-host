@@ -29,7 +29,7 @@ shift 2
 modes=("$@")
 [[ ${#modes[@]} -eq 0 ]] && modes=(ir vectorize results interrupt safety exit stack)
 here=$(realpath "$(dirname "$0")")
-tree=$(realpath "$here/../../../..")
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 cli="$build/cli"
 setting() {
     make -s --no-print-directory -C "$cli" "print-$1" | sed -n "s/^$1=//p"
@@ -54,8 +54,8 @@ mkdir -p "$out"
 run() {
     local module=$1
     shift
-    (cd "$tree/base" && "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-        "$tree/contrib/wasi-host/run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
+    (cd "$tree/base" && "$here/../../launcher.sh" --node "$node" \
+        "$here/../../run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
         "$module" --startup-file=no "$@")
 }
 
@@ -174,8 +174,8 @@ for mode in "${modes[@]}"; do
                       <(grep -Ev "$skip" "$here/results.txt") && echo yes || echo no)" yes || st=1
         ;;
     interrupt)
-        python3 "$here/interrupt.py" 1.0 "${TIMEOUT:-600}" "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-            "$tree/contrib/wasi-host/run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
+        python3 "$here/interrupt.py" 1.0 "${TIMEOUT:-600}" "$here/../../launcher.sh" --node "$node" \
+            "$here/../../run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
             "$main/julia.wasm" --startup-file=no --compile=min "$here/run.jl" interrupt "${flags[@]}" | tee "$main/interrupt.log"
         [[ ${#flags[@]} -gt 0 ]] ||
         expect "deleted loop returns at once" \
@@ -189,8 +189,8 @@ for mode in "${modes[@]}"; do
         expect "status" "$(tail -n 1 "$main/interrupt.log")" "status 0" || st=1
         ;;
     safety)
-        python3 "$here/interrupt.py" 1.0 "${TIMEOUT:-600}" "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-            "$tree/contrib/wasi-host/run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
+        python3 "$here/interrupt.py" 1.0 "${TIMEOUT:-600}" "$here/../../launcher.sh" --node "$node" \
+            "$here/../../run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
             "$main/julia.wasm" --startup-file=no --compile=min "$here/run.jl" safety | tee "$main/safety.log"
         returned() {
             sed -nE "s/^END $1 after [0-9]+ ms: returned (Int64\()?(-?[0-9]+)\)?$/\2/p" "$main/safety.log"
@@ -208,8 +208,8 @@ for mode in "${modes[@]}"; do
         expect "status" "$(tail -n 1 "$main/safety.log")" "status 0" || st=1
         ;;
     exit)
-        python3 "$here/interrupt.py" 1.0 "${TIMEOUT:-600}" "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-            "$tree/contrib/wasi-host/run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
+        python3 "$here/interrupt.py" 1.0 "${TIMEOUT:-600}" "$here/../../launcher.sh" --node "$node" \
+            "$here/../../run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 \
             "$main/julia.wasm" --startup-file=no --compile=min "$here/run.jl" exit | tee "$main/exit.log"
         expect "exit_on_sigint: the interrupted loop exits" "$(grep -c '^END exit' "$main/exit.log")" 0 || st=1
         expect "exit_on_sigint: status" "$(tail -n 1 "$main/exit.log")" "status 130" || st=1

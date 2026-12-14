@@ -59,7 +59,7 @@ fi
 [[ $group != stack ]] || widths=()
 if [[ -n ${INSTALL:-} ]]; then INSTALL=$(cd "$INSTALL" && pwd) || exit 1; fi
 export WASI_TEST_NODE="$NODE" WASI_TEST_LOADER="$HOST"
-MODULE=$(sed -n 's/^#define JL_WASM_HOST_MODULE "\([A-Za-z0-9_]*\)".*/\1/p' "$HERE/../../../src/wasm-host.h")
+MODULE=$(sed -n 's/^#define JL_WASM_HOST_MODULE "\([A-Za-z0-9_]*\)".*/\1/p' "${JULIA_SOURCE:?}/src/wasm-host.h")
 [ -n "$MODULE" ] || { echo "src/wasm-host.h defines no JL_WASM_HOST_MODULE"; exit 1; }
 failed=()
 
@@ -205,10 +205,10 @@ for W in "${widths[@]}"; do
   build_fixtures "${fixtures[@]}"
   if built signal-exit; then
     check "wasm$W signal exit" oks 16 python3 "$HERE/signal-exit.py" \
-      --cwd "$HERE/../../../base" -- "$NODE" "$HOST" "$modules/signal-exit.wasm"
+      --cwd "${JULIA_SOURCE:?}/base" -- "$NODE" "$HOST" "$modules/signal-exit.wasm"
   fi
   if built image-ffi; then
-    check "wasm$W image foreign calls" bash -c "cd '$HERE/../../../base' &&
+    check "wasm$W image foreign calls" bash -c "cd '${JULIA_SOURCE:?}/base' &&
       '$HERE/../launcher.sh' --node '$NODE' '$HOST' --dir=/ --env=JULIA_NUM_THREADS=1 \
         '$modules/image-ffi/julia.wasm' --compile=min '$HERE/image-ffi.jl' > '$WORK/image-ffi-$W.out' 2>&1; s=\$?;
       cat '$WORK/image-ffi-$W.out'; [ \$s = 0 ] && grep -qx 'image FFI: dSFMT ($W-bit pointers)' '$WORK/image-ffi-$W.out'"

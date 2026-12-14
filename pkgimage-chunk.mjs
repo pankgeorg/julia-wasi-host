@@ -1,5 +1,6 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
+import { validWidth } from './abi.mjs';
 import {
   Reader, Writer, absent, alignment, bytesOf, equalBytes, hex, limits, oneOf, requireImage,
   uint, unhex, utf8,
@@ -38,7 +39,7 @@ export function validateSignature(sig) {
 }
 
 function checkWidth(chunk) {
-  requireImage((chunk.pointerBits === 32 || chunk.pointerBits === 64) &&
+  requireImage(validWidth(chunk.pointerBits) &&
     chunk.pointerBits === chunk.tableBits, 'WIDTH', 'unsupported chunk widths');
 }
 

@@ -8,7 +8,7 @@
 # and libLLVM are used); FILECHECK names FileCheck (default: FileCheck on PATH).
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-tree=$(cd "$here/../../../../.." && pwd)
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 build=$(cd "$1" && pwd)
 out=$2
 shift 2

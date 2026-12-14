@@ -12,7 +12,7 @@ shift
 modes=("$@")
 if [[ ${#modes[@]} == 0 ]]; then modes=(worlds stack oom locals compile-all timings); fi
 here=$(cd "$(dirname "$0")" && pwd)
-tree=$(cd "$here/../../../.." && pwd)
+tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 : "${WASI_JULIA_INPUTS:?Set WASI_JULIA_INPUTS to the runtime-codegen build directory}"
 : "${WASI_JIT_OUTPUT:?Set WASI_JIT_OUTPUT to the output directory}"
 node=${WASI_NODE:-node}
@@ -50,8 +50,8 @@ if [[ -n ${stage:-} && ( ! -f $manifest || $here/image.jl -nt $manifest ||
       $WASI_JULIA_IMAGE_TOOL -nt $manifest ) ]]; then
     rm -rf "$stage"
     mkdir -p "$stage"
-    (cd "$tree/base" && "$tree/contrib/wasi-host/launcher.sh" --node "$node" \
-        "$tree/contrib/wasi-host/run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 "$WASI_JULIA_SEED_MODULE" \
+    (cd "$tree/base" && "$here/../../launcher.sh" --node "$node" \
+        "$here/../../run.mjs" --dir=/ --env=JULIA_NUM_THREADS=1 "$WASI_JULIA_SEED_MODULE" \
         -J "$WASI_JULIA_SEED_HEAP" --compile=min -C "native,$features" --startup-file=no --compress-sysimage=no -g1 -O1 \
         --output-unopt-bc "$stage/stage.a" --output-ji "$stage/stage.ji" "$here/image.jl")
     "$WASI_JULIA_IMAGE_TOOL" emit --runtime-layout "$WASI_RUNTIME_LAYOUT" --heap "$stage/stage.ji" \

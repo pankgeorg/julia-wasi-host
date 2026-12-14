@@ -9,9 +9,9 @@ for (const key of ['http_proxy', 'https_proxy', 'all_proxy', 'no_proxy'])
 
 export const workerFiles = [
   'pkgimage-builder/worker.mjs', 'pkgimage-builder/sources.mjs', 'pkgimage-builder/sandbox.mjs',
-  'pkgimage-builder/cache.jl', 'pkgimage-builder/replay.jl', 'test/guest-pkgimage-emit/modules.jl',
-  'test/guest-pkgimage-browser/witness.mjs',
-  'code-install.mjs', 'http.mjs', 'image-data.mjs', 'image-data-node.mjs', 'instance.mjs', 'julia.mjs',
+  'pkgimage-builder/cache.jl', 'pkgimage-builder/replay.jl', 'pkgimage-builder/modules.jl',
+  'pkgimage-builder/witness.mjs',
+  'abi.mjs', 'code-install.mjs', 'http.mjs', 'image-data.mjs', 'image-data-node.mjs', 'instance.mjs', 'julia.mjs',
   'kernel.mjs', 'loopback.mjs', 'memfs.mjs', 'node.mjs', 'pkgimage-chunk.mjs', 'pkgimage-emit.mjs',
   'pkgimage-format.mjs', 'pkgimage-load.mjs', 'pkgimage-wire.mjs', 'run.mjs', 'seed-inputs.mjs',
   'uv.mjs', 'wasi.mjs', 'web.mjs',

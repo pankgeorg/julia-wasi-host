@@ -1,6 +1,7 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
-import { CODE_INSTALL_IO } from '../../code-install.mjs';
+import { OP, IO_SYNC } from '../abi.mjs';
+import { CODE_INSTALL_IO } from '../code-install.mjs';
 
 export function witness(boxes) {
   const traces = [];
@@ -12,8 +13,8 @@ export function witness(boxes) {
     stats.observed = true;
     const io = host.io;
     host.io = (op, ...args) => {
-      if ((op & 0x7fffffff) === 12) ++stats.spawn;
-      if (op === 47) ++stats.lookups;
+      if ((op & ~IO_SYNC) === OP.SPAWN) ++stats.spawn;
+      if (op === OP.PKG_LOOKUP) ++stats.lookups;
       if (op !== CODE_INSTALL_IO) return io(op, ...args);
       const start = performance.now();
       const status = io(op, ...args);

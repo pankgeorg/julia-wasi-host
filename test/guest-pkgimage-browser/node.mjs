@@ -10,7 +10,7 @@ import { instantiate } from '../../run.mjs';
 import { blob } from '../../pkgimage-emit.mjs';
 import { decodeRecord } from '../../pkgimage-format.mjs';
 import { packageImage } from '../../pkgimage-load.mjs';
-import { witness } from './witness.mjs';
+import { witness } from '../../pkgimage-builder/witness.mjs';
 
 const [exe, name] = process.argv.slice(2);
 const { pin, boxes, traces } = JSON.parse(read('public/config.json'))[name];

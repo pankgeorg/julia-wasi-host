@@ -21,7 +21,7 @@ depot() {
 create() {
     depot "$1"
     mkdir -p "$1/sources"
-    cp -R "$here/../guest-jit-precompile/packages/PCLeaf" "$1/sources/"
+    cp -R "$here/../../pkgimage-builder/guest-jit-precompile/PCLeaf" "$1/sources/"
     "$exe" --startup-file=no --pkgimages=no --compiled-modules=yes -e 'using PCLeaf'
     local files=("$JULIA_DEPOT_PATH"/compiled/*/PCLeaf/*.ji)
     [[ ${#files[@]} == 1 && -f ${files[0]} ]]
@@ -31,8 +31,8 @@ create() {
 "$NODE" --version
 sha256sum "$exe.wasm"
 create original
-"$exe" --startup-file=no --pkgimages=no --compiled-modules=existing --compile=no "$producer/modules.jl" > modules.txt
-python3 "$producer/inputs.py" "$exe" "$build" "$cache" "$JULIA_DEPOT_PATH/sources/PCLeaf" > leaf.json
+"$exe" --startup-file=no --pkgimages=no --compiled-modules=existing --compile=no "$here/../../pkgimage-builder/modules.jl" > modules.txt
+python3 "$here/../../pkgimage-builder/inputs.py" "$exe" "$build" "$cache" "$JULIA_DEPOT_PATH/sources/PCLeaf" > leaf.json
 "$NODE" "$producer/records.mjs" "$cache" leaf
 "${node[@]}" "$here/../../pkgimage-emit.mjs" "$exe" "$cache" leaf.runtime leaf.request "$cache.wasm"
 cp leaf.runtime "$cache.wasm/runtime.bin"

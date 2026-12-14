@@ -68,7 +68,7 @@ const runtime = {
   julia: '1eaa2a1bb5a304a54f0d28704fe9af6eadc8cbf9', jiAbi,
   triple: 'wasm64-unknown-wasi', cpu: 'generic', features: ['exception-handling', 'tail-call'],
   eh: 'exnref', sjlj: true, layout: digest(readFileSync(layout)),
-  frameAbi: digest(readFileSync(new URL('../../../../src/wasm-frames.cpp', import.meta.url))),
+  frameAbi: digest(readFileSync(process.env.JULIA_SOURCE + '/src/wasm-frames.cpp')),
   identityAbi: digest('julia-wasm-ci-v1'),
   symbols: [{ kind: 'function', name: 'ijl_box_int64', params: [126], results: [126] },
     { kind: 'function', name: 'ijl_get_pgcstack', params: [], results: [126] }],

@@ -24,9 +24,9 @@ echo 'manifest_format = "2.0"' > project/Manifest.toml
 for name in PCLeaf WorldDep WorldPkg; do
     packet=guest-pkgimage-worlds
     if [[ $name == PCLeaf ]]; then packet=guest-jit-precompile; fi
-    package=contrib/wasi-host/test/$packet/packages/$name
+    package=pkgimage-builder/$packet/$name
     tree=$(git -C "$here" rev-parse "HEAD:$package")
-    src=$here/../$packet/packages/$name
+    src=$here/../../pkgimage-builder/$packet/$name
     uuid=$(sed -n 's/^uuid = "\(.*\)"/\1/p' "$src/Project.toml")
     echo "$name = \"$uuid\"" >> project/Project.toml
     printf '\n[[deps.%s]]\ngit-tree-sha1 = "%s"\nuuid = "%s"\nversion = "0.1.0"\n' "$name" "$tree" "$uuid" >> project/Manifest.toml
@@ -43,11 +43,11 @@ PCWeak = "fc32336f-ac00-4572-b41f-11f295e8c362"
 WorldExt = "PCWeak"
 EOF_PROJECT
 "$exe" --startup-file=no --pkgimages=no --compiled-modules=yes -e 'using PCLeaf, WorldPkg'
-"$exe" --startup-file=no --pkgimages=no --compiled-modules=existing --compile=no "$producer/modules.jl" > modules.txt
+"$exe" --startup-file=no --pkgimages=no --compiled-modules=existing --compile=no "$here/../../pkgimage-builder/modules.jl" > modules.txt
 for name in PCLeaf WorldDep WorldPkg; do
     cache=(depot/compiled/*/"$name"/*.ji)
     [[ ${#cache[@]} == 1 && -f $cache ]]
-    python3 "$producer/inputs.py" "$exe" "$build" "$cache" "sources/$name" > "$name.json"
+    python3 "$here/../../pkgimage-builder/inputs.py" "$exe" "$build" "$cache" "sources/$name" > "$name.json"
 done
 mkdir -p lean/packages
 cp -R depot/packages/PCLeaf lean/packages/

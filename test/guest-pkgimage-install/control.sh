@@ -3,7 +3,7 @@
 
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-src=$here/../../../../src
+src=${JULIA_SOURCE:?}/src
 bits=${1:?pass 32 or 64}
 target=wasm$bits-wasip1
 sysroot=${WASI_SYSROOT:?set WASI_SYSROOT}

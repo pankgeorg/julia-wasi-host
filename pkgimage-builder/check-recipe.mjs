@@ -14,7 +14,7 @@ mkdirSync(scratch, { mode: 0o700 });
 const host = join(scratch, 'copy/wasi-host');
 const store = join(scratch, 'store');
 const original = releaseFor(releaseFile);
-for (const file of [...recipeFiles, 'test/guest-pkgimage-worlds/packages'])
+for (const file of [...recipeFiles, 'pkgimage-builder/guest-pkgimage-worlds'])
   cpSync(join(import.meta.dirname, '..', file), join(host, file), { recursive: true });
 
 function cli(mode, ...jobs) {

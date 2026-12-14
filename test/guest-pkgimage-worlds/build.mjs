@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync as read, writeFileSync as write, globSync, mkdirSync } from 'node:fs';
 import { decodeChunk, encodeRecord, readJiHeader } from '../../pkgimage-format.mjs';
 import { emit, hash, leafProfile } from '../../pkgimage-emit.mjs';
-import { symbols } from '../guest-pkgimage-emit/symbols.mjs';
+import { symbols } from '../../pkgimage-builder/symbols.mjs';
 
 const exe = process.argv[2];
 const input = name => JSON.parse(read(name + '.json'));

@@ -45,8 +45,9 @@ export function memoryIs64(bytes) {
   }
 }
 
-export const PREVIEW1 = 'wasi_snapshot_preview1';
-const HOST_NAMES = new Set(['wait', 'wake', 'io']);
+import { contract, OP, IO_SYNC } from './abi.mjs';
+export const PREVIEW1 = contract.preview1;
+const HOST_NAMES = new Set(Object.keys(contract.imports));
 
 // The name of the import module through which `module` reaches the host
 // (null if it imports none of the host's functions). Throws if more than
@@ -110,8 +111,8 @@ export function link(module, { is64, sys, args, env, moduleName = null, hostExtr
     if (installCode && packageImage) {
       const io = uv.imports.io;
       uv.imports.io = (op, ...args) => {
-        if (op === 47) return packageImage(mem, ...args);
-        if ((op & 0x7fffffff) === 48 && packageImage.io) return packageImage.io(kernel, mem, ...args);
+        if (op === OP.PKG_LOOKUP) return packageImage(mem, ...args);
+        if ((op & ~IO_SYNC) === OP.PKG_FETCH && packageImage.io) return packageImage.io(kernel, mem, ...args);
         return io(op, ...args);
       };
     }
