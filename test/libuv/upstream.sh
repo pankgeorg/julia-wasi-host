@@ -63,9 +63,13 @@ for b in $(awk -F'\t' -v w="wasm$W" '$1 ~ /^file:/ && ($2 == "both" || $2 == w) 
 done
 
 : > "$OUT/results.txt"
-mkdir -p "$OUT/cwd" "$OUT/tmp"
+mkdir -p "$OUT/cwd"
+# The guest's /tmp holds the tests' sockets, whose host paths must fit a socket address.
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/uv.XXXXXX") || exit 1
+trap 'rm -rf "$tmp"' EXIT
+if (( ${#tmp} + 16 > 107 )); then echo "TMPDIR is too long for socket paths: $tmp"; exit 1; fi
 ln -sfn "$SRC/test" "$OUT/cwd/test"
-host=("$NODE" "$HERE/../../run.mjs" --dir=/ --dir="$OUT/tmp::/tmp" --allow-processes --host-env)
+host=("$NODE" "$HERE/../../run.mjs" --dir=/ --dir="$tmp::/tmp" --allow-processes --host-env)
 if ! (cd "$OUT/cwd" && "${host[@]}" "$OUT/libuv-tests.wasm") > "$OUT/list.txt"; then
   echo "listing the tests failed"; exit 1
 fi
@@ -75,7 +79,7 @@ if [ "$have" -lt "${want:-1}" ]; then echo "the runner lists $have tests, not $w
 while read -r name timeout <&3; do
   t=$(( timeout / 1000 * 3 + 5 ))
   # The tests' fixed socket paths; a failed test leaves its socket behind.
-  for p in "$OUT/tmp"/uv-test-sock{,2,3}; do
+  for p in "$tmp"/uv-test-sock{,2,3}; do
     [ -S "$p" ] && [ -O "$p" ] && rm -f "$p"
   done
   (cd "$OUT/cwd" && timeout "$t" "${host[@]}" "$OUT/libuv-tests.wasm" "$name" < /dev/null > "../log-$name.txt" 2>&1)
