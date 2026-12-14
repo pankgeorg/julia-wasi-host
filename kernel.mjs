@@ -78,11 +78,15 @@ export const unsigned = (v) => {
 export function byteString(bytes) {
   let s = '';
   for (let i = 0; i < bytes.length; i += 4096)
-    s += String.fromCharCode(...bytes.subarray(i, i + 4096));
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096));
   return s;
 }
 export const byteText = (s) => byteString(new TextEncoder().encode(s));
-export const stringBytes = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+export const stringBytes = (s) => {
+  const u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return u8;
+};
 export const environmentBytes = (env) => Array.isArray(env) ? env
   : Object.entries(env).map(([k, v]) => byteText(`${k}=${v}`));
 
