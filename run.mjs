@@ -384,7 +384,9 @@ async function main(argv) {
         `--inherit=${fd}`, '--', moduleFile, ...args],
     };
     const imageData = nodeImageData(moduleFile, verifyImage || reproducibleSeed);
-    const bytes = readFileSync(moduleFile);
+    // Not kept once instantiated: every child the host starts copies the
+    // page tables of what it holds.
+    let bytes = readFileSync(moduleFile);
     const args = [command, ...(control === null ? argv.slice(1) : control.args.map(stringBytes))];
     const imageKey = reproducibleSeed ? await imageInputKey(bytes, args, guestEnv ?? env, imageSources, mapped) : null;
     let packageImage = null;
@@ -413,6 +415,7 @@ async function main(argv) {
       held: controlFd === null ? [] : [controlFd],
       imageKey, imageData, packageImage,
     });
+    bytes = null;
     inst.kernel.signalExitGrace = signalExitGrace;
     inst.kernel.onTerminate = terminate;
   } catch (e) {
