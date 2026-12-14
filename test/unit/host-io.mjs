@@ -167,6 +167,7 @@ for (const is64 of [false, true]) {
   }
   uv.dispose();
 }
+
 // A pipe whose bytes a child process also reads (a FIFO at the host) is read
 // with one host read per request, whatever the number of buffers, so the
 // child cannot take bytes from the middle of a request.
@@ -215,4 +216,18 @@ for (const is64 of [false, true]) {
   kernel.closeAll();
   nsys.dispose();
   console.log(`ok ${is64 ? 64 : 32} a pipe shared with a child is read once per request`);
+}
+
+// Records written after the memory grows land in its new buffer.
+for (const is64 of [false, true]) {
+  const memory = is64 ? new WebAssembly.Memory({ initial: 1n, address: 'i64' }) : new WebAssembly.Memory({ initial: 1 });
+  const mem = new Memory(is64, () => memory);
+  mem.setU32(16, 7);
+  memory.grow(is64 ? 1n : 1);
+  mem.setU64(65536 + 8, 5n);
+  mem.setSize(32, 9);
+  assert.equal(new DataView(memory.buffer).getBigUint64(65536 + 8, true), 5n);
+  assert.equal(mem.u32(16), 7);
+  assert.equal(mem.size(32), 9);
+  console.log(`ok ${is64 ? 64 : 32} records follow memory growth`);
 }

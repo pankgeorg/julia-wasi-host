@@ -95,9 +95,15 @@ export class Memory {
     this.is64 = is64;
     this.S = pointerBits(is64) / 8;
     this.memory = memory;
+    this.view = null;
   }
   get buffer() { return this.memory().buffer; }
-  get dv() { return new DataView(this.memory().buffer); }
+  // Growing the memory replaces its buffer, and with it this view.
+  get dv() {
+    const buffer = this.memory().buffer;
+    if (this.view?.buffer !== buffer) this.view = new DataView(buffer);
+    return this.view;
+  }
   get u8() { return new Uint8Array(this.memory().buffer); }
   bytes(p, n) { return new Uint8Array(this.memory().buffer, unsigned(p), unsigned(n)); }
   copy(p, n) { return this.bytes(p, n).slice(); }
