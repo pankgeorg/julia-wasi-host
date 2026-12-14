@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, readFileSync as read, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { builder } from '../../pkgimage-builder/builder.mjs';
@@ -173,7 +174,9 @@ async function browser(current) {
     '--profile=' + join(out, 'profile'), '--isolate', '--map=h=' + host, '--file=/config.json=' + file,
     '--file=/jit.wasm=' + exe + '.wasm', '--file=/stdlib.tar=' + join(out, 'stdlib.tar'),
     '--handler=' + join(here, 'proxy.mjs'), '/h/test/guest-pkgimage-fetch/check.html'],
-  { HOME: out, TMPDIR: out, XDG_RUNTIME_DIR: out, IMAGE_ORIGIN: upstream }, out);
+  // Chromium's singleton socket lives under TMPDIR and must fit in a socket address, which
+  // the output directory need not.
+  { HOME: out, TMPDIR: tmpdir(), XDG_RUNTIME_DIR: out, IMAGE_ORIGIN: upstream }, out);
 }
 
 try {
