@@ -6,12 +6,14 @@ const args = '--startup-file=no --history-file=no';
 const offline = (t) => ({
   JULIA_LOAD_PATH: '@:@stdlib', JULIA_DEPOT_PATH: `${t.work}/depot`, JULIA_PKG_OFFLINE: 'true',
 });
-// A script that must end with STATUS (default 0) and, when given, print LINE.
+// A script that must end with STATUS (default 0) and, when given, print LINE and HAS.
 const script = (name, file, line, rest = {}) => ({
   name, needs: ['install'], timeout: 1800, env: offline,
   sh: `"$JULIA" ${args} ${rest.options ?? ''} "$TESTS/${file}" ${rest.argv ?? ''}`,
-  expect: { status: rest.status ?? 0, ...(line ? { lines: [line] } : {}) },
+  expect: { status: rest.status ?? 0, ...(line ? { lines: [line] } : {}), ...(rest.has ? { has: rest.has } : {}) },
 });
+// A mapping whose write-back fails after its caller is gone reports the failure at exit.
+const exitWriteBack = { status: 1, has: ['mmap write-back at exit: Bad file descriptor'] };
 
 export default [
   { name: 'REPL: Ctrl-D at the prompt after a result', needs: ['install', 'pty'], timeout: 300,
@@ -29,6 +31,10 @@ export default [
   script('signals', 'julia/signals.jl'),
   script('SignalCondition as the only event source', 'julia/signal-watch-wait.jl'),
   script('file-backed Mmap', 'julia/mmap.jl'),
+  script('Mmap after its descriptor\'s duplicate is closed: munmap! refused', 'julia/mmap.jl', '', { argv: 'explicit' }),
+  script('Mmap after its descriptor\'s duplicate is closed: finalized', 'julia/mmap.jl', 'finalizer returned to caller',
+    { argv: 'finalize', ...exitWriteBack }),
+  script('Mmap after its descriptor\'s duplicate is closed: live at exit', 'julia/mmap.jl', '', { argv: 'exit', ...exitWriteBack }),
   script('file events polled without busy waiting', 'julia/fs-event-poll.jl'),
   script('C stdout after the stdio objects are dropped', 'julia/stdio-uninit.jl'),
   script('interpreted floating-point multiply-add', 'julia/interpreted-fmuladd.jl', '', { options: '--compile=no' }),
