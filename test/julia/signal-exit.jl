@@ -1,6 +1,7 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
 const finalizer_target = Ref(0)
+const observed = Ref{Any}(nothing)
 const foreign_lib = get(ENV, "SIGNAL_EXIT_PROBE_LIB", "")
 const base_overlay = get(ENV, "SIGNAL_EXIT_BASE_OVERLAY", "")
 isempty(base_overlay) || Base.include(Base, base_overlay)
@@ -23,8 +24,11 @@ function exercise(sender, state, sig, count)
     for _ in 1:count
         send_self(sender, sig)
     end
-    if state == "wait" || state == "observed"
+    if state == "wait"
         sleep(0.45)
+    elseif state == "observed"
+        wait(observed[])
+        println(stderr, "an observed signal returned to the waiting task")
     elseif state == "locked"
         sleep(0.25)
     elseif state == "poll"
@@ -103,7 +107,7 @@ function main(args)
         @assert ccall(:fcntl, Cint, (Cint, Cint, Cint...), 0, 4, 0) == 0
     end
     precompile(exercise, (String, String, Int, Int))
-    state == "observed" && Base.SignalCondition(parse(Int, sig))
+    state == "observed" && (observed[] = Base.SignalCondition(parse(Int, sig)))
     state == "locked" && lock(guard)
     println(stderr, "ready|", path)
     try

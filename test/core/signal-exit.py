@@ -158,7 +158,8 @@ def check(command, julia, cwd):
     if julia:
         cases.extend([("external", "foreign", int(signal.SIGTERM), 1, 1),
                       ("external", "locked", int(signal.SIGTERM), 1, 1),
-                      ("kill", "observed", int(signal.SIGHUP), 1, 1)])
+                      ("kill", "observed", int(signal.SIGHUP), 1, 1),
+                      ("raise", "observed", int(signal.SIGTERM), 1, 1)])
     else:
         cases.append(("kill", "inhibited", int(signal.SIGTERM), 1, 1))
     failed = []
