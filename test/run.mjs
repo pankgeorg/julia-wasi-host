@@ -73,7 +73,7 @@ if (options.list) {
 }
 
 if (!options.work) {
-  options.work = mkdtempSync(join(tmpdir(), 'wasi-host-tests-'));
+  options.work = mkdtempSync(join(tmpdir(), 'wht-'));
   process.on('exit', (code) => {
     if (code === 0 && !process.exitCode) rmSync(options.work, { recursive: true, force: true });
     else console.error(`work directory, with every test's log: ${options.work}`);
@@ -105,7 +105,7 @@ for (const { label, items } of groups) describe(label, () => {
     test(p.name, { skip: missing(p.x, p.width), timeout: ((p.x.timeout ?? 120) + 30) * 1000 }, async () => {
       const lost = (p.x.fixtures ?? []).filter((f) => (broken[p.width] ?? []).includes(f));
       if (lost.length) throw new Error(`fixture not built: ${lost.join(' ')}`);
-      await runTest(p.x, context(options, p.width, p.x), join(options.work, 'logs', slug(p.name) + '.log'));
+      await runTest(p.x, context(options, p.width, p.x, plan.indexOf(p)), join(options.work, 'logs', slug(p.name) + '.log'));
     });
   }
 });

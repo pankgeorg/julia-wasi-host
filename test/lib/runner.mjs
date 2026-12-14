@@ -55,8 +55,10 @@ export const NEEDS = {
   'jit-depot': () => (existsSync(env.WASI_JIT_DEPOT ?? '') ? undefined : 'WASI_JIT_DEPOT, a depot with MsgPack 1.3.1'),
 };
 
-export function context(options, width, test) {
-  const work = join(options.work, 'tests', slug(test.name + (width ? `-${width}` : '')));
+// A test's directory is WORK/t/N, N its place in the run, short enough that the
+// sockets tests bind in it fit a socket address; its log names it.
+export function context(options, width, test, n = 0) {
+  const work = join(options.work, 't', String(n));
   const modules = width ? join(options.work, `wasm${width}`) : undefined;
   const t = {
     node: env.NODE || process.execPath,
@@ -188,7 +190,7 @@ export async function runTest(test, t, log) {
     stdin: test.stdin && test.stdin(t),
     timeout: test.timeout ?? 120,
   });
-  writeFileSync(log, `$ ${argv.join(' ')}\n${result.output}\nstatus ${result.status}\n`);
+  writeFileSync(log, `# in ${t.work}\n$ ${argv.join(' ')}\n${result.output}\nstatus ${result.status}\n`);
   const problems = check(test.expect, result, t);
   if (problems.length) {
     const tail = result.output.trimEnd().split('\n').slice(-40).join('\n');

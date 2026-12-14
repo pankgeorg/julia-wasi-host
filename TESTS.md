@@ -13,10 +13,12 @@ selected tests and, for those that will be skipped, what is missing. Tests at a
 memory width run once per width unless `--width` selects one. `--slow` adds the
 tests that take long.
 
-Each test runs in a directory of its own under `WORK/tests` with its output in
+Each test runs in a directory of its own, `WORK/t/N`, with its output in
 `WORK/logs`. WORK is `--work=DIR`, or the WORK variable, or else a new directory
 under the system's temporary directory, removed when every test passed and
-printed when one did not. Each command runs in a process group of its own; on
+printed when one did not. Some tests bind sockets by relative names in their
+directory, and a socket address holds at most 107 bytes, so keep WORK under
+about 80. Each command runs in a process group of its own; on
 SIGINT, SIGTERM or SIGHUP the runner sends each group SIGTERM, then SIGKILL ten
 seconds later, and exits; a second signal ends them at once.
 
