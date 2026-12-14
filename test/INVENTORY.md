@@ -62,7 +62,7 @@ and wasm64.
 | stack probe, overflow, overflow-copy-task, -root, fatal-stack-task | the engine stack ...; stack overflow ...; a fatal error on a task stack | |
 | spin, canary | an interrupt ends a call-free compiled loop; compiled recursion ... | |
 | reap-timeout, interrupted by SIGINT and SIGTERM | a timeout ends the browser's whole process tree; a runner ended by ... | |
-| WEB_EXTENDED: 19 cases at wasm64, 12 at wasm32, worker and page | the fixture cases (wasm64; wasm32 with --slow) | 12 cases kept as 32/64 pairs are one case with a width |
+| WEB_EXTENDED: 19 cases at wasm64, 12 at wasm32, worker and page | the fixture cases (wasm64; wasm32 with --slow) | 12 cases kept as 32/64 pairs are one case with a width; the 11 signal-watch cases are variants of cases/signal-watch.json and the two default-disposition cases variants of cases/signal-dispositions.json (each variant expands to the same configuration and steps as the file it replaces) |
 | persist, persist-store, packaged-store, read-only-bundle (run alone) | persistent ...; packaged store ...; a read-only bundle | now in the suite |
 | check-downloads.sh, download-policy.html, read-only-roots.html (run by hand) | downloads through the page; download policy: ...; read-only roots | now in the suite |
 | dns-check, loopback-check (inside the browser suite) | unit: browser DNS, browser loopback | run without a browser |
@@ -74,11 +74,12 @@ and wasm64.
 | ./check contract | unit: contract | |
 | test/package-inputs.mjs, pkgimage-format/check.mjs, guest-jit-link/host-shape.mjs | unit: package inputs ..., package-image format, code installation 32, 64 | |
 | make check-wasm-gc-ceiling, check-wasm-sockets, check-wasm-setjmp-values, check-wasm-locals | core: the same targets (each width) | |
-| guest-jit-{link,tier,worlds,ffi,repl} drivers | jit: run-time code: ... (each width; the full-image one with --slow) | |
+| guest-jit-{link,tier,worlds,ffi,repl} drivers | jit: run-time code: ... (each width; the full-image one with --slow) | the tier, worlds, exceptions and foreign-call fixtures share test/lib/jit-host.mjs and test/lib/jit-main.c |
 | guest-jit-eh/check-jit-eh.sh | jit: run-time code: worlds, exceptions and backtraces | the script only ran the worlds driver's eh modes |
 | guest-jit-precompile drivers, guest-pkgimage-* drivers | jit: package caches ...; pkgimage: ... | |
 | bfloat, loop-poll, ffi-sparams, image-body-limit drivers | ir: ... | |
-| smoke.sh | smoke: release smoke run (--slow) | |
+| smoke.sh | smoke: release smoke run (--slow) | its TCP echo, stack overflow and loopback download cases are made by julia: TCP ... (sockets.jl), recursive calls ... (stack-depth.jl) and downloads (downloads.py) on the same command |
+| ten guest drivers' proxy and offline Pkg settings | test/lib/offline.sh | |
 | path-bytes.c, path-spawn-watch.c (no build rule) | libuv: uv-path-bytes ..., uv-path-spawn-watch ... | built and run |
 | task-memory probe and task scripts (no runner) | core: task stacks and memory: ...; julia: task stacks ..., tasks suspended deep ..., pipe writes queued from tasks | |
 | check-linked-heap-header.sh, profile.jl (no runner) | julia: a package header in the linked image is refused; profiler samples ... | |
@@ -88,8 +89,13 @@ test does not: guest-jit-repl/image-tier.jl and gc-ceiling/recover.jl (no
 caller), seed-build-id.jl (prints a value), build-signal-watch.sh (wrapped two
 fixture targets), t16's SPAWN_FDS_JULIA_CORE block (no build defined it).
 
+Removed measurement modes, which print costs and assert nothing: tasks/depth.jl
+and tasks/switch.jl, signal-exit.py --matrix, and idbfs-check.mjs's fill,
+hydrate, suspend and OPFS steps. mmap.jl's explicit and finalize modes, run
+only by hand before, are now tests.
+
 Still run by hand: profile-heapsnapshot.py (needs a native Julia),
 seed-timers.jl (needs the compiler's seed), the guest-pkgimage identities and
 install checks (need commands linked with their main.c), loop-poll/ir (needs a
-native build), signal-exit.py --matrix and the measurement modes of
-fs-event-poll.jl, mmap.jl, tasks/depth.jl and tasks/switch.jl.
+native build), mmap.jl's exit mode, and fs-event-poll.jl with an argument (it
+then prints its samples without asserting them).
