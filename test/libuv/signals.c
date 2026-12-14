@@ -76,35 +76,17 @@ static void kid_read(uv_stream_t* s, ssize_t n, const uv_buf_t* buf) {
 /* Starts argv with descriptor `in` (-1: none) as stdin and `out` (-1: a
  * pipe read here) as stdout; stderr is a pipe read here. */
 static void kid_start(kid_t* k, char** argv, int in, int out) {
-  uv_process_options_t o;
-  uv_stdio_container_t stdio[3];
+  uv_stdio_container_t stdio[3] = {STDIO_FD(in), STDIO_PIPE(&k->out, UV_WRITABLE_PIPE),
+                                   STDIO_PIPE(&k->err, UV_WRITABLE_PIPE)};
+  uv_process_options_t o = child_options(argv, stdio, 3, kid_exit);
 
+  if (out >= 0)
+    stdio[1] = (uv_stdio_container_t) STDIO_FD(out);
   memset(k, 0, sizeof(*k));
-  memset(&o, 0, sizeof(o));
   k->proc.data = k->out.data = k->err.data = k;
   CHECK_EQ(uv_pipe_init(loop, &k->out, 0), 0);
   CHECK_EQ(uv_pipe_init(loop, &k->err, 0), 0);
   k->open = 3;
-  o.file = argv[0];
-  o.args = argv;
-  o.exit_cb = kid_exit;
-  if (in < 0) {
-    stdio[0].flags = UV_IGNORE;
-  } else {
-    stdio[0].flags = UV_INHERIT_FD;
-    stdio[0].data.file = in;
-  }
-  if (out < 0) {
-    stdio[1].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-    stdio[1].data.stream = (uv_stream_t*) &k->out;
-  } else {
-    stdio[1].flags = UV_INHERIT_FD;
-    stdio[1].data.file = out;
-  }
-  stdio[2].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[2].data.stream = (uv_stream_t*) &k->err;
-  o.stdio = stdio;
-  o.stdio_count = 3;
   CHECK_EQ(uv_spawn(loop, &k->proc, &o), 0);
   if (out < 0)
     CHECK_EQ(uv_read_start((uv_stream_t*) &k->out, kid_alloc, kid_read), 0);

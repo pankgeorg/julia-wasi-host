@@ -435,23 +435,12 @@ static void exit_cb(uv_process_t* p, int64_t status, int sig) {
 static void test_spawn_cwd(void) {
   uv_process_t proc;
   uv_pipe_t pout;
-  uv_process_options_t o;
-  uv_stdio_container_t stdio[3];
+  uv_stdio_container_t stdio[3] = {STDIO_IGNORE, STDIO_PIPE(&pout, UV_WRITABLE_PIPE), STDIO_FD(2)};
   char* args[] = { "/bin/sh", "-c", "pwd -P", NULL };
+  uv_process_options_t o = child_options(args, stdio, 3, exit_cb);
 
-  memset(&o, 0, sizeof(o));
-  CHECK_EQ(uv_pipe_init(loop, &pout, 0), 0);
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[1].data.stream = (uv_stream_t*) &pout;
-  stdio[2].flags = UV_INHERIT_FD;
-  stdio[2].data.file = 2;
-  o.file = args[0];
-  o.args = args;
   o.cwd = "a";
-  o.stdio = stdio;
-  o.stdio_count = 3;
-  o.exit_cb = exit_cb;
+  CHECK_EQ(uv_pipe_init(loop, &pout, 0), 0);
   CHECK_EQ(uv_spawn(loop, &proc, &o), 0);
   CHECK_EQ(uv_read_start((uv_stream_t*) &pout, alloc_cb, read_cb), 0);
   CHECK_EQ(uv_run(loop, UV_RUN_DEFAULT), 0);
@@ -512,10 +501,10 @@ static void test_spawn_defaults(void) {
 }
 
 static void test_spawn_removed_cwd(char* self) {
-  uv_process_options_t o = {0};
   uv_process_t proc;
   char* args[] = { "/bin/sh", "-c",
                   "test \"$(/usr/bin/stat -c %h .)\" = 0 && test ! -e replacement", NULL };
+  uv_process_options_t o = child_options(args, NULL, 0, exit_cb);
   char* own_args[] = { self, NULL };
   const char* dirs[] = { NULL, "./" };
   int fd;
@@ -528,9 +517,6 @@ static void test_spawn_removed_cwd(char* self) {
   CHECK(fd >= 0);
   CHECK_EQ(close(fd), 0);
 
-  o.file = args[0];
-  o.args = args;
-  o.exit_cb = exit_cb;
   for (size_t i = 0; i < sizeof(dirs) / sizeof(*dirs); i++) {
     o.cwd = dirs[i];
     exit_status = -1;
@@ -549,12 +535,9 @@ static void test_spawn_removed_cwd(char* self) {
 /* Confined without --allow-processes and --host-env. */
 static void test_processes_refused(void) {
   uv_process_t proc;
-  uv_process_options_t o;
   char* args[] = { "/bin/true", NULL };
+  uv_process_options_t o = child_options(args, NULL, 0, NULL);
 
-  memset(&o, 0, sizeof(o));
-  o.file = args[0];
-  o.args = args;
   CHECK_EQ(uv_spawn(loop, &proc, &o), UV_EPERM);
   CHECK_EQ(uv_kill(1, 0), UV_EPERM);
   /* A signal to itself stays in the module. */

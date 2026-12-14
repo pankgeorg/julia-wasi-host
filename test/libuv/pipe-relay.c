@@ -196,8 +196,7 @@ static void exit_cb(uv_process_t* p, int64_t status, int signal) {
 
 static void spawn(child_t* child, const char* role, const char* size, int mode,
                   topology_t topology, int kind, const int fds[4]) {
-  uv_stdio_container_t stdio[4] = {0};
-  uv_process_options_t opts = {0};
+  uv_stdio_container_t stdio[4];
   char mode_arg[16], topology_arg[16], kind_arg[16];
   char* argv[] = {(char*) self, (char*) role, (char*) size,
                   mode_arg, topology_arg, kind_arg, NULL};
@@ -205,17 +204,10 @@ static void spawn(child_t* child, const char* role, const char* size, int mode,
   snprintf(mode_arg, sizeof(mode_arg), "%d", mode);
   snprintf(topology_arg, sizeof(topology_arg), "%d", topology);
   snprintf(kind_arg, sizeof(kind_arg), "%d", kind);
-  for (int i = 0; i < 4; i++) {
-    if (fds[i] < 0)
-      continue;
-    stdio[i].flags = UV_INHERIT_FD;
-    stdio[i].data.file = fds[i];
-  }
-  opts.file = self;
-  opts.args = argv;
-  opts.stdio = stdio;
-  opts.stdio_count = 4;
-  opts.exit_cb = exit_cb;
+  uv_process_options_t opts = child_options(argv, stdio, 4, exit_cb);
+
+  for (int i = 0; i < 4; i++)
+    stdio[i] = (uv_stdio_container_t) STDIO_FD(fds[i]);
   child->gate = -1;
   child->proc.data = child;
   CHECK_EQ(uv_spawn(loop, &child->proc, &opts), 0);

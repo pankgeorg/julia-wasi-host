@@ -107,17 +107,13 @@ static void run_until_done(const char* what) {
   uv_run(loop, UV_RUN_DEFAULT);
 }
 
-static void spawn(kid_t* k, char** argv, uv_stdio_container_t* stdio) {
-  uv_process_options_t o;
+/* Starts argv with no stdin, and stdout and stderr both the descriptor fd. */
+static void spawn(kid_t* k, char** argv, int fd) {
+  uv_stdio_container_t stdio[3] = {STDIO_IGNORE, STDIO_FD(fd), STDIO_FD(fd)};
+  uv_process_options_t o = child_options(argv, stdio, 3, kid_exit);
 
   memset(k, 0, sizeof(*k));
-  memset(&o, 0, sizeof(o));
   k->proc.data = k;
-  o.file = argv[0];
-  o.args = argv;
-  o.exit_cb = kid_exit;
-  o.stdio = stdio;
-  o.stdio_count = 3;
   CHECK_EQ(uv_spawn(loop, &k->proc, &o), 0);
 }
 
@@ -125,17 +121,13 @@ static void spawn(kid_t* k, char** argv, uv_stdio_container_t* stdio) {
  * here. Returns the bytes read. */
 static size_t raw_pipe_child(const char* n, const char* how, kid_t* k) {
   char* argv[] = {(char*) self, "write", (char*) n, NULL};
-  uv_stdio_container_t stdio[3];
   uv_os_fd_t fds[2];
   static reader_t r;
 
   CHECK_EQ(uv_pipe(fds, UV_NONBLOCK_PIPE, UV_NONBLOCK_PIPE), 0);
   reader_init(&r, how);
   CHECK_EQ(uv_pipe_open(&r.pipe, fds[0]), 0);
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = stdio[2].flags = UV_INHERIT_FD;
-  stdio[1].data.file = stdio[2].data.file = fds[1];
-  spawn(k, argv, stdio);
+  spawn(k, argv, fds[1]);
   CHECK_EQ(close(fds[1]), 0);
   reader_start(&r);
   run_until_done(how);
@@ -178,7 +170,6 @@ static int child_main(int argc, char** argv) {
  * process's does when its parent logs it. */
 static void test_chain(const char* how) {
   char* argv[] = {(char*) self, "relay", "1200000", (char*) how, NULL};
-  uv_stdio_container_t stdio[3];
   char log[64], got[256], want[128];
   kid_t k;
   int fd;
@@ -187,10 +178,7 @@ static void test_chain(const char* how) {
   snprintf(log, sizeof(log), "t18-chain-%d.txt", (int) (8 * sizeof(void*)));
   fd = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0644);
   CHECK(fd >= 0);
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = stdio[2].flags = UV_INHERIT_FD;
-  stdio[1].data.file = stdio[2].data.file = fd;
-  spawn(&k, argv, stdio);
+  spawn(&k, argv, fd);
   CHECK_EQ(close(fd), 0);
   run_until_done(how);
   CHECK(k.exited);

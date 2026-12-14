@@ -34,6 +34,28 @@
 
 #define OK(name) printf("ok %s\n", name)
 
+/* A child's standard streams, as initializers of uv_stdio_container_t: none, the
+ * parent's descriptor FD (none when FD < 0), or a new pipe P that the child reads
+ * and/or writes (HOW is UV_READABLE_PIPE, UV_WRITABLE_PIPE or both). */
+#define STDIO_IGNORE {UV_IGNORE, {0}}
+#define STDIO_FD(fd) {(uv_stdio_flags) ((fd) < 0 ? UV_IGNORE : UV_INHERIT_FD), {.file = (fd)}}
+#define STDIO_PIPE(p, how) {(uv_stdio_flags) (UV_CREATE_PIPE | (how)), {.stream = (uv_stream_t*) (p)}}
+
+/* Options that run ARGV (ARGV[0] the file) with COUNT standard streams; the
+ * rest (env, cwd, flags) are zero. */
+static inline uv_process_options_t child_options(char** argv, uv_stdio_container_t* stdio,
+                                                 int count, uv_exit_cb exit_cb) {
+  uv_process_options_t o;
+
+  memset(&o, 0, sizeof(o));
+  o.file = argv[0];
+  o.args = argv;
+  o.stdio = stdio;
+  o.stdio_count = count;
+  o.exit_cb = exit_cb;
+  return o;
+}
+
 /* Line-buffered output; the module's working directory is the host's
  * (PWD). */
 static void test_init(void) {

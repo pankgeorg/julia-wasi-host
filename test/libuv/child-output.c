@@ -161,8 +161,7 @@ static void deadline_cb(uv_timer_t* t) {
 }
 
 static void test_output(size_t size, output_t output, read_mode_t how) {
-  uv_stdio_container_t stdio[4] = {0};
-  uv_process_options_t opts = {0};
+  uv_stdio_container_t stdio[4] = {STDIO_IGNORE};
   uv_process_t child;
   uv_timer_t deadline;
   uv_os_fd_t fds[2], gate[2];
@@ -191,31 +190,23 @@ static void test_output(size_t size, output_t output, read_mode_t how) {
       r->expected = 2 * size;
     else if (r->fd == (output == ERR ? 2 : 1))
       r->expected = size;
-    stdio[i + 1].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-    stdio[i + 1].data.stream = (uv_stream_t*) &r->pipe;
+    stdio[i + 1] = (uv_stdio_container_t) STDIO_PIPE(&r->pipe, UV_WRITABLE_PIPE);
   }
   if (output == SHARED) {
     CHECK_EQ(uv_pipe(fds, UV_NONBLOCK_PIPE, 0), 0);
     CHECK_EQ(uv_pipe_open(&readers[0].pipe, fds[0]), 0);
-    stdio[1].flags = stdio[2].flags = UV_INHERIT_FD;
-    stdio[1].data.file = stdio[2].data.file = fds[1];
+    stdio[1] = stdio[2] = (uv_stdio_container_t) STDIO_FD(fds[1]);
   }
   if (expect_block) {
     CHECK_EQ(uv_pipe_init(loop, &ready_pipe, 0), 0);
-    stdio[3].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-    stdio[3].data.stream = (uv_stream_t*) &ready_pipe;
+    stdio[3] = (uv_stdio_container_t) STDIO_PIPE(&ready_pipe, UV_WRITABLE_PIPE);
   }
   if (how == TIMER) {
     CHECK_EQ(uv_pipe(gate, 0, 0), 0);
-    stdio[0].flags = UV_INHERIT_FD;
-    stdio[0].data.file = gate[0];
+    stdio[0] = (uv_stdio_container_t) STDIO_FD(gate[0]);
     timer_gate = gate[1];
   }
-  opts.file = self;
-  opts.args = argv;
-  opts.stdio = stdio;
-  opts.stdio_count = expect_block ? 4 : 3;
-  opts.exit_cb = exit_cb;
+  uv_process_options_t opts = child_options(argv, stdio, expect_block ? 4 : 3, exit_cb);
   CHECK_EQ(uv_spawn(loop, &child, &opts), 0);
   if (output == SHARED)
     CHECK_EQ(close(fds[1]), 0);

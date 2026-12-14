@@ -37,24 +37,14 @@ static void read_cb(uv_stream_t* s, ssize_t n, const uv_buf_t* buf) {
 static void run_self(char** args) {
   uv_process_t proc;
   uv_pipe_t pout;
-  uv_process_options_t o;
-  uv_stdio_container_t stdio[3];
+  uv_stdio_container_t stdio[3] = {STDIO_IGNORE, STDIO_PIPE(&pout, UV_WRITABLE_PIPE), STDIO_FD(2)};
+  uv_process_options_t o = child_options(args, stdio, 3, exit_cb);
 
-  memset(&o, 0, sizeof(o));
+  o.file = exe;
   outlen = 0;
   status = -1;
   term_signal = -1;
   CHECK_EQ(uv_pipe_init(loop, &pout, 0), 0);
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[1].data.stream = (uv_stream_t*) &pout;
-  stdio[2].flags = UV_INHERIT_FD;
-  stdio[2].data.file = 2;
-  o.file = exe;
-  o.args = args;
-  o.stdio = stdio;
-  o.stdio_count = 3;
-  o.exit_cb = exit_cb;
   CHECK_EQ(uv_spawn(loop, &proc, &o), 0);
   CHECK_EQ(uv_read_start((uv_stream_t*) &pout, alloc_cb, read_cb), 0);
   CHECK_EQ(uv_run(loop, UV_RUN_DEFAULT), 0);

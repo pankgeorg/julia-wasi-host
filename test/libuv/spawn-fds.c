@@ -57,14 +57,9 @@ static void check_preopen(int fd) {
 static char* self;
 
 static int64_t start(const char* mode, uv_stdio_container_t* stdio, int count, char** env, uv_process_t* process) {
-  uv_process_options_t options = {0};
   char* args[] = {self, (char*) mode, NULL};
-  options.file = self;
-  options.args = args;
-  options.stdio = stdio;
-  options.stdio_count = count;
+  uv_process_options_t options = child_options(args, stdio, count, on_exit);
   options.env = env;
-  options.exit_cb = on_exit;
   status = -1;
   return uv_spawn(loop, process, &options);
 }
@@ -102,7 +97,7 @@ static int child_env(void) {
 }
 
 static void check_env(void) {
-  uv_stdio_container_t stdio[3] = {{UV_IGNORE}, {UV_INHERIT_FD, {.file = 1}}, {UV_INHERIT_FD, {.file = 2}}};
+  uv_stdio_container_t stdio[3] = {STDIO_IGNORE, STDIO_FD(1), STDIO_FD(2)};
   char* env[] = {"SPAWN_FDS_GUEST=guest only", "NODE_OPTIONS=--no-such-node-option", NULL};
   uv_process_t process;
   CHECK_EQ(start("env", stdio, 3, env, &process), 0);
@@ -165,7 +160,7 @@ static void check_read_ahead(void) {
   struct sockaddr_in addr;
   int addrlen = sizeof(addr);
   char byte;
-  uv_stdio_container_t stdio[4] = {{UV_IGNORE}, {UV_INHERIT_FD, {.file = 1}}, {UV_INHERIT_FD, {.file = 2}},
+  uv_stdio_container_t stdio[4] = {STDIO_IGNORE, STDIO_FD(1), STDIO_FD(2),
                                    {UV_INHERIT_STREAM, {.stream = (uv_stream_t*) &accepted}}};
   connected = listening = 0;
   CHECK_EQ(uv_tcp_init(loop, &server), 0);
@@ -226,7 +221,7 @@ static int child_files(void) {
    each process has its own position, the child's starting at the
    parent's. */
 static void check_files(void) {
-  uv_stdio_container_t stdio[8] = {{UV_IGNORE}, {UV_INHERIT_FD, {.file = 1}}, {UV_INHERIT_FD, {.file = 2}}};
+  uv_stdio_container_t stdio[8] = {STDIO_IGNORE, STDIO_FD(1), STDIO_FD(2)};
   uv_process_t process;
   char text[16];
   int plain = open("spawn-files.txt", O_RDWR | O_CREAT | O_TRUNC, 0600);
@@ -235,9 +230,8 @@ static void check_files(void) {
   CHECK_EQ(write(plain, "0123456789", 10), 10);
   CHECK_EQ(lseek(plain, 2, SEEK_SET), 2);
   CHECK_EQ(fcntl(tail, F_SETFL, O_APPEND), 0);
-  stdio[6].flags = stdio[7].flags = UV_INHERIT_FD;
-  stdio[6].data.file = plain;
-  stdio[7].data.file = tail;
+  stdio[6] = (uv_stdio_container_t) STDIO_FD(plain);
+  stdio[7] = (uv_stdio_container_t) STDIO_FD(tail);
   CHECK_EQ(start("files", stdio, 8, NULL, &process), 0);
   finish();
   CHECK_EQ(status, 26);
@@ -274,8 +268,7 @@ static int child_leaf(void) {
 /* Gives a grandchild descriptor 3 only, then writes to 5 and closes it
    while the grandchild runs. */
 static int child_middle(void) {
-  uv_stdio_container_t stdio[4] = {{UV_IGNORE}, {UV_INHERIT_FD, {.file = 1}}, {UV_INHERIT_FD, {.file = 2}},
-                                   {UV_INHERIT_FD, {.file = 3}}};
+  uv_stdio_container_t stdio[4] = {STDIO_IGNORE, STDIO_FD(1), STDIO_FD(2), STDIO_FD(3)};
   uv_process_t process;
   loop = uv_default_loop();
   CHECK_EQ(start("leaf", stdio, 4, NULL, &process), 0);
@@ -323,13 +316,11 @@ static void check_grandchild(void) {
   uv_process_t process;
   uv_buf_t go = uv_buf_init("G", 1);
   char in3, in5;
-  uv_stdio_container_t stdio[6] = {{UV_IGNORE}, {UV_INHERIT_FD, {.file = 1}}, {UV_INHERIT_FD, {.file = 2}}};
+  uv_stdio_container_t stdio[6] = {STDIO_IGNORE, STDIO_FD(1), STDIO_FD(2)};
   CHECK_EQ(uv_pipe_init(loop, &three, 0), 0);
   CHECK_EQ(uv_pipe_init(loop, &five, 0), 0);
-  stdio[3].flags = UV_CREATE_PIPE | UV_READABLE_PIPE | UV_WRITABLE_PIPE;
-  stdio[3].data.stream = (uv_stream_t*) &three;
-  stdio[5].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[5].data.stream = (uv_stream_t*) &five;
+  stdio[3] = (uv_stdio_container_t) STDIO_PIPE(&three, UV_READABLE_PIPE | UV_WRITABLE_PIPE);
+  stdio[5] = (uv_stdio_container_t) STDIO_PIPE(&five, UV_WRITABLE_PIPE);
   CHECK_EQ(start("middle", stdio, 6, NULL, &process), 0);
   three.data = &in3;
   five.data = &in5;
@@ -383,8 +374,8 @@ int main(int argc, char** argv) {
   struct sockaddr_in addr;
   int addrlen = sizeof(addr);
   uv_stdio_container_t stdio[16] = {0};
-  uv_process_options_t options = {0};
   char* args[] = {argv[0], "child", NULL};
+  uv_process_options_t options = child_options(args, stdio, 16, on_exit);
   uv_buf_t buffer = uv_buf_init("P", 1);
   char received[2];
   int fd;
@@ -411,15 +402,9 @@ int main(int argc, char** argv) {
   CHECK_EQ(uv_tcp_bind(&server, (const struct sockaddr*) &addr, 0), 0);
   CHECK_EQ(uv_listen((uv_stream_t*) &server, 1, on_connection), 0);
 
-  stdio[2].flags = UV_INHERIT_FD;
-  stdio[2].data.file = 2;
+  stdio[2] = (uv_stdio_container_t) STDIO_FD(2);
   stdio[9].flags = UV_INHERIT_STREAM;
   stdio[9].data.stream = (uv_stream_t*) &server;
-  options.file = argv[0];
-  options.args = args;
-  options.stdio = stdio;
-  options.stdio_count = 16;
-  options.exit_cb = on_exit;
   CHECK_EQ(uv_spawn(loop, &rejected, &options), UV_ENOTSUP);
   uv_close((uv_handle_t*) &rejected, NULL);
   OK("listener inheritance fails at spawn with ENOTSUP");
@@ -431,13 +416,10 @@ int main(int argc, char** argv) {
 
   CHECK_EQ(uv_pipe_init(loop, &input, 0), 0);
   CHECK_EQ(uv_pipe_init(loop, &output, 0), 0);
-  stdio[5].flags = UV_INHERIT_FD;
-  stdio[5].data.file = fd;
+  stdio[5] = (uv_stdio_container_t) STDIO_FD(fd);
   stdio[9].data.stream = (uv_stream_t*) &accepted;
-  stdio[14].flags = UV_CREATE_PIPE | UV_READABLE_PIPE;
-  stdio[14].data.stream = (uv_stream_t*) &input;
-  stdio[15].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[15].data.stream = (uv_stream_t*) &output;
+  stdio[14] = (uv_stdio_container_t) STDIO_PIPE(&input, UV_READABLE_PIPE);
+  stdio[15] = (uv_stdio_container_t) STDIO_PIPE(&output, UV_WRITABLE_PIPE);
 
   CHECK_EQ(uv_spawn(loop, &process, &options), 0);
   uv_close((uv_handle_t*) &accepted, NULL);

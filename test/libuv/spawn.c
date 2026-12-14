@@ -59,25 +59,14 @@ static void child_init(child_t* c) {
 /* Runs argv with stdin and stdout as pipes (input written then closed),
  * stderr inherited. Returns uv_spawn's result. */
 static int run(child_t* c, char** argv, char** env, const char* cwd, const char* input) {
-  uv_process_options_t o;
-  uv_stdio_container_t stdio[3];
+  uv_stdio_container_t stdio[3] = {STDIO_PIPE(&c->in, UV_READABLE_PIPE), STDIO_PIPE(&c->out, UV_WRITABLE_PIPE),
+                                   STDIO_FD(2)};
+  uv_process_options_t o = child_options(argv, stdio, 3, exit_cb);
   int r;
 
   child_init(c);
-  memset(&o, 0, sizeof(o));
-  o.file = argv[0];
-  o.args = argv;
   o.env = env;
   o.cwd = cwd;
-  o.exit_cb = exit_cb;
-  stdio[0].flags = UV_CREATE_PIPE | UV_READABLE_PIPE;
-  stdio[0].data.stream = (uv_stream_t*) &c->in;
-  stdio[1].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[1].data.stream = (uv_stream_t*) &c->out;
-  stdio[2].flags = UV_INHERIT_FD;
-  stdio[2].data.file = 2;
-  o.stdio = stdio;
-  o.stdio_count = 3;
   r = uv_spawn(loop, &c->proc, &o);
   if (r != 0) {
     uv_close((uv_handle_t*) &c->proc, NULL);
@@ -180,25 +169,14 @@ static void test_missing(void) {
 }
 
 static void test_inherit(void) {
-  uv_process_options_t o;
-  uv_stdio_container_t stdio[3];
+  uv_stdio_container_t stdio[3] = {STDIO_IGNORE, STDIO_FD(1), STDIO_FD(2)};
   uv_process_t p;
   child_t c;
   char* argv[] = { "sh", "-c", "echo '   (child wrote this on the inherited stdout)'", NULL };
+  uv_process_options_t o = child_options(argv, stdio, 3, exit_cb);
 
   memset(&c, 0, sizeof(c));
-  memset(&o, 0, sizeof(o));
   p.data = &c;
-  o.file = argv[0];
-  o.args = argv;
-  o.exit_cb = exit_cb;
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = UV_INHERIT_FD;
-  stdio[1].data.file = 1;
-  stdio[2].flags = UV_INHERIT_FD;
-  stdio[2].data.file = 2;
-  o.stdio = stdio;
-  o.stdio_count = 3;
   fflush(stdout);
   CHECK_EQ(uv_spawn(loop, &p, &o), 0);
   CHECK_EQ(uv_run(loop, UV_RUN_DEFAULT), 0);
@@ -241,8 +219,6 @@ static void shared_reader_ready(uv_timer_t* t) {
 static void test_shared_output(const char* node, int close_early) {
   child_t c = {0};
   uv_timer_t timer;
-  uv_process_options_t o = {0};
-  uv_stdio_container_t stdio[3] = {0};
   uv_os_fd_t fds[2];
   char* argv[] = { (char*) node, "-e",
     "process.stdout.write(Buffer.alloc(262144, 'a'));"
@@ -252,14 +228,8 @@ static void test_shared_output(const char* node, int close_early) {
   CHECK_EQ(uv_pipe_init(loop, &c.out, 0), 0);
   CHECK_EQ(uv_pipe_open(&c.out, fds[0]), 0);
   c.proc.data = c.out.data = timer.data = &c;
-  o.file = argv[0];
-  o.args = argv;
-  o.exit_cb = exit_cb;
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = stdio[2].flags = UV_INHERIT_FD;
-  stdio[1].data.file = stdio[2].data.file = fds[1];
-  o.stdio = stdio;
-  o.stdio_count = 3;
+  uv_stdio_container_t stdio[3] = {STDIO_IGNORE, STDIO_FD(fds[1]), STDIO_FD(fds[1])};
+  uv_process_options_t o = child_options(argv, stdio, 3, exit_cb);
   CHECK_EQ(uv_spawn(loop, &c.proc, &o), 0);
   CHECK_EQ(close(fds[1]), 0);
 

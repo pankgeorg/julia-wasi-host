@@ -43,13 +43,7 @@ static void write_pid(const char* file, int pid) {
 
 static int start(uv_process_t* p, uv_stdio_container_t* stdio, int detached) {
   static char* args[] = { "/bin/sleep", "30", NULL };
-  uv_process_options_t o;
-  memset(&o, 0, sizeof(o));
-  o.file = args[0];
-  o.args = args;
-  o.stdio = stdio;
-  o.stdio_count = 3;
-  o.exit_cb = exit_cb;
+  uv_process_options_t o = child_options(args, stdio, 3, exit_cb);
   o.flags = detached ? UV_PROCESS_DETACHED : 0;
   CHECK_EQ(uv_spawn(loop, p, &o), 0);
   return p->pid;
@@ -102,10 +96,8 @@ int main(int argc, char** argv) {
   CHECK_EQ(uv_read_start((uv_stream_t*) &in, alloc_cb, read_cb), 0);
 
   CHECK_EQ(uv_pipe_init(loop, &child_out, 0), 0);
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[1].data.stream = (uv_stream_t*) &child_out;
-  stdio[2].flags = UV_IGNORE;
+  stdio[0] = stdio[2] = (uv_stdio_container_t) STDIO_IGNORE;
+  stdio[1] = (uv_stdio_container_t) STDIO_PIPE(&child_out, UV_WRITABLE_PIPE);
   write_pid("child.pid", start(&child, stdio, 0));
   CHECK_EQ(uv_read_start((uv_stream_t*) &child_out, alloc_cb, read_cb), 0);
   stdio[1].flags = UV_IGNORE;
