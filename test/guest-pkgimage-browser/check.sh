@@ -3,7 +3,6 @@
 
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-producer=$here/../guest-pkgimage-emit
 jit=$(realpath "${1:?compiler-enabled prefix}")
 build=$(realpath "${2:?matching WASI build directory}")
 lean=$(realpath "${3:?lean prefix}")
@@ -22,11 +21,11 @@ mkdir project sources public public/blobs
 echo '[deps]' > project/Project.toml
 echo 'manifest_format = "2.0"' > project/Manifest.toml
 for name in PCLeaf WorldDep WorldPkg; do
-    packet=guest-pkgimage-worlds
-    if [[ $name == PCLeaf ]]; then packet=guest-jit-precompile; fi
-    package=pkgimage-builder/$packet/$name
+    fixtures=guest-pkgimage-worlds
+    if [[ $name == PCLeaf ]]; then fixtures=guest-jit-precompile; fi
+    package=pkgimage-builder/$fixtures/$name
     tree=$(git -C "$here" rev-parse "HEAD:$package")
-    src=$here/../../pkgimage-builder/$packet/$name
+    src=$here/../../pkgimage-builder/$fixtures/$name
     uuid=$(sed -n 's/^uuid = "\(.*\)"/\1/p' "$src/Project.toml")
     echo "$name = \"$uuid\"" >> project/Project.toml
     printf '\n[[deps.%s]]\ngit-tree-sha1 = "%s"\nuuid = "%s"\nversion = "0.1.0"\n' "$name" "$tree" "$uuid" >> project/Manifest.toml

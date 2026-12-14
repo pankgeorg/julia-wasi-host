@@ -21,6 +21,8 @@ BUILD to its build directory and WORK to a scratch directory as needed.
 | Julia runtime, GC, compiler | test/guest-jit-eh/check-jit-eh.sh 64 eh | See driver header and guest-jit-image.sh |
 | Numerical runtime | test/lapack-empty-workspace.jl | INSTALL |
 | Package-image wire format | test/pkgimage-format/check.mjs | Node |
+| Builder inputs and service index | test/package-inputs.mjs | Node |
+| Code installation | test/guest-jit-link/host-shape.mjs 64 | Node, or use 32 |
 | Builder and replay | pkgimage-builder/check.mjs | See pkgimage-builder/README.md |
 | Service and fetch | pkgimage-service/check.mjs | See pkgimage-service/README.md |
 | Browser DNS | test/web/dns-check.mjs | Node |
