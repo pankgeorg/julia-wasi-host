@@ -11,7 +11,7 @@ case "$name" in
       \( -name '*.sh' -o -name '*.mjs' -o -name '*.jl' -o -name '*.py' -o -name '*.json' -o -name '*.c' \) | sort)
     ;;
   contract) exec "$NODE" "$root/test/contract.mjs" ;;
-  portable) exec "$NODE" --experimental-vm-modules "$root/test/portable-check.mjs" ;;
+  portable) exec "$NODE" --experimental-vm-modules "$root/test/portable-check.mjs" "$root" ;;
   repl) exec python3 "$root/test/guest-jit-repl/repl-pty.py" --eof "${INSTALL:?}/bin/julia" --startup-file=no --history-file=no ;;
   pkg) exec "${INSTALL:?}/bin/julia" --startup-file=no "$@" -e 'using Pkg; Pkg.status()' ;;
   web/*|test/web/cases/*.json)

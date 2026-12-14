@@ -136,7 +136,7 @@ export function scan(name, src, used) {
   if (/\bimport\s*\(/.test(text)) problems.push(`${name} imports dynamically`);
   if (/\bimport\s*\.\s*meta\b/.test(text)) problems.push(`${name} uses import.meta`);
   const imports = text.match(/\bimport\b/g)?.length ?? 0;
-  const plain = raw.match(/^import \{[^}]*\} from '\.\/(?:kernel|wasi|http|uv)\.mjs';$/gm)?.length ?? 0;
+  const plain = raw.match(/^import \{[^}]*\} from '\.\/(?:abi|kernel|wasi|http|uv)\.mjs';$/gm)?.length ?? 0;
   if (imports !== plain) problems.push(`${name} has an import not of the form import { ... } from './NAME.mjs';`);
   if (/\\u/.test(text.replace(/(['"`])\1/g, ''))) problems.push(`${name} has an escaped identifier`);
   for (const g of NODE_GLOBALS) {
