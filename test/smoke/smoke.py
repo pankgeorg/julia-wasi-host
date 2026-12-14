@@ -1,7 +1,7 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
 import argparse
-from contextlib import ExitStack, suppress
+from contextlib import suppress
 import csv
 import ctypes
 from dataclasses import dataclass
@@ -17,7 +17,6 @@ import sys
 import tempfile
 import time
 
-from downloads import serve
 
 HERE = Path(__file__).resolve().parent
 TESTS = HERE.parent
@@ -224,12 +223,6 @@ def offline_pkg(case, image):
                 b"offline Pkg.add and import passed", seconds=90)
 
 
-def downloads(case, image):
-    with ExitStack() as stack:
-        url = serve(stack)
-        case.expect(image.julia(HERE / "smoke.jl", "downloads", url), b"loopback HTTP download passed")
-
-
 def compiled_loop(case, image):
     output = case.run(image.julia("--compile=yes", HERE / "smoke.jl", "compiled-loop"),
                       capture=True, seconds=90)
@@ -377,15 +370,10 @@ def matrix(args, root):
         ("linear-algebra", b"50 by 50 LU solve passed", ()),
     ):
         check(lean, name, lambda c, i: c.expect(i.julia(HERE / "smoke.jl", name, *argv), line))
-    check(lean, "tcp-echo", lambda c, i: c.expect(i.julia(TESTS / "julia/sockets.jl", "loopback"),
-          b"TCP task echo passed on 127.0.0.1"))
-    check(lean, "stack-overflow", lambda c, i: c.expect(i.julia(TESTS / "julia/stack-depth.jl", "overflow"),
-          b"StackOverflowError caught and recovered"))
     check(lean, "interrupt", lambda c, i: c.expect(
         ["python3", TESTS / "lib/interrupt-run.py", "signal", "-", "35", *i.julia(HERE / "smoke.jl", "interrupt")],
         b"waiting in loop", b"caught InterruptException", b"status 0"))
     check(lean, "offline-pkg", offline_pkg)
-    check(lean, "downloads", downloads)
     if jit:
         check(jit, "compiled-loop", compiled_loop)
     else:

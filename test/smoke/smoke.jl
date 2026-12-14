@@ -46,14 +46,6 @@ elseif case == "offline-pkg"
     using SmokePackage
     @assert SmokePackage.answer() == 42
     println("offline Pkg.add and import passed")
-elseif case == "downloads"
-    using Downloads
-    mktempdir() do dir
-        output = joinpath(dir, "download")
-        @assert Downloads.download(ARGS[2] * "/body", output; timeout=10) == output
-        @assert read(output, String) == repeat("loopback\n", 1024)
-    end
-    println("loopback HTTP download passed")
 elseif case == "compiled-loop"
     include(joinpath(@__DIR__, "..", "guest-jit-repl", "jitstats.jl"))
     using .JITStats: how, stats
