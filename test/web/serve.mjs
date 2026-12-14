@@ -58,6 +58,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
+import { startCoverage } from './coverage.mjs';
 
 const args = process.argv.slice(2);
 const opt = { flags: [], maps: [], files: new Map(), isolate: false, timeout: 600, keep: false, out: null, query: '',
@@ -107,6 +108,7 @@ const stamp = () => ((performance.now() - t0) / 1000).toFixed(3).padStart(8);
 const outFile = opt.out ? fs.openSync(opt.out, 'w') : 1;
 let browser = null;
 let finished = false;
+let stopCoverage = null;
 
 function headers(extra = {}) {
   const h = { ...extra };
@@ -266,6 +268,12 @@ function finish(code) {
   server.close();
   server.closeAllConnections?.();
   process.exitCode = code;
+  if (stopCoverage) stopCoverage().catch((e) => process.stderr.write(`coverage: ${e}\n`)).finally(end);
+  else end();
+}
+
+function end() {
+  const code = process.exitCode;
   signalTree('SIGTERM');
   const deadline = Date.now() + 3000;
   const poll = setInterval(() => {
@@ -327,6 +335,12 @@ server.listen(opt.port, '127.0.0.1', () => {
   const url = `http://localhost:${port}${page}${opt.query ? `?${opt.query}` : ''}`;
   process.stderr.write(`[${stamp()}] serving ${url}\n`);
   const firefox = /firefox/.test(path.basename(opt.browser));
+  // WEB_COVERAGE=DIR records V8 coverage of the page and its workers (Chromium).
+  const coverage = !firefox && process.env.WEB_COVERAGE;
+  if (coverage) {
+    fs.rmSync(path.join(opt.profile, 'DevToolsActivePort'), { force: true });
+    opt.flags.push('--remote-debugging-port=0');
+  }
   const flags = firefox
     ? ['--headless', '--no-remote', '--profile', opt.profile, ...opt.flags, url]
     : [
@@ -336,7 +350,7 @@ server.listen(opt.port, '127.0.0.1', () => {
       '--disable-domain-reliability', '--disable-client-side-phishing-detection',
       '--disable-features=MediaRouter,OptimizationHints,Translate,AutofillServerCommunication',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost',
-      '--enable-logging=stderr', '--v=0', ...opt.flags, url,
+      '--enable-logging=stderr', '--v=0', ...opt.flags, coverage ? 'about:blank' : url,
     ];
   if (firefox) {
     // No traffic other than to this server: every other host goes to a
@@ -362,6 +376,10 @@ server.listen(opt.port, '127.0.0.1', () => {
   const log = fs.openSync(logName, 'w');
   browser = spawn(opt.browser, flags, { stdio: ['ignore', log, log], detached: true });
   if (opt.pidfile && browser.pid !== undefined) fs.writeFileSync(opt.pidfile, `${browser.pid}\n`);
+  if (coverage) {
+    startCoverage(opt.profile, url, coverage).then((stop) => { stopCoverage = stop; },
+      (e) => { process.stderr.write(`serve: ${e}\n`); finish(1); });
+  }
   browser.on('exit', (code, signal) => {
     if (!finished) {
       process.stderr.write(`[${stamp()}] browser exited (${code ?? signal}) before the page reported; the end of its log:\n`);
