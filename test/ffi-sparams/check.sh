@@ -64,7 +64,7 @@ expect_failure() {
         printf 'Unexpected success; expected %s\n' "$message" >&2
         return 1
     fi
-    if ! rg -F "$message" "$log"; then
+    if ! grep -F -- "$message" "$log"; then
         cat "$log" >&2
         return 1
     fi
@@ -77,13 +77,13 @@ mkdir -p "$positive/ir"
 for member in "$positive/ir"/text*.bc; do
     "$bindir/llvm-dis" "$member" -o -
 done > "$positive/ir.ll"
-rg 'call .*@jl_cfunction_with_sparams\(' "$positive/ir.ll" > "$positive/pool-calls"
+grep -E 'call .*@jl_cfunction_with_sparams\(' "$positive/ir.ll" > "$positive/pool-calls"
 test "$(wc -l < "$positive/pool-calls")" -eq 6
-rg '^define .*@jlcapi_' "$positive/ir.ll"
+grep -E '^define .*@jlcapi_' "$positive/ir.ll"
 emit "$positive"
 link "$positive"
 run "$positive/julia.wasm" --compile=min "$here/run.jl" | tee "$positive/run.log"
-rg -Fx "compiled callback types: ok" "$positive/run.log"
+grep -Fx "compiled callback types: ok" "$positive/run.log"
 
 mkdir -p "$out/runtime" "$out/libc" "$out/late"
 expect_failure "$out/runtime/build.log" "alloc_string is declared variadic, but its linked definition is non-variadic" \
