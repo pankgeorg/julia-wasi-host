@@ -2,7 +2,7 @@
 
 /* Timers, uv_run modes, idle/prepare/check, async (from a callback and from
  * another execution while the loop sleeps), the thread pool without
- * threads, signals, uv_sleep. */
+ * threads, uv_sleep. A signal a module sends itself is in signals.c. */
 
 #include "../lib/check.h"
 
@@ -177,24 +177,6 @@ static void test_threadpool(void) {
   OK("uv_queue_work runs on the loop thread; uv_cancel");
 }
 
-static int signals_seen;
-static void signal_cb(uv_signal_t* h, int signum) {
-  CHECK_EQ(signum, SIGUSR2);
-  signals_seen++;
-  uv_close((uv_handle_t*) h, NULL);
-}
-
-static void test_signal(void) {
-  uv_signal_t s;
-
-  CHECK_EQ(uv_signal_init(loop, &s), 0);
-  CHECK_EQ(uv_signal_start(&s, signal_cb, SIGUSR2), 0);
-  CHECK_EQ(uv_kill(uv_os_getpid(), SIGUSR2), 0);
-  CHECK_EQ(uv_run(loop, UV_RUN_DEFAULT), 0);
-  CHECK_EQ(signals_seen, 1);
-  OK("uv_signal receives a signal sent to the process");
-}
-
 static void test_sleep(void) {
   uint64_t t0 = uv_hrtime();
   uv_sleep(30);
@@ -211,7 +193,6 @@ int main(void) {
   test_async_from_callback();
   test_async_wakes_sleeping_loop();
   test_threadpool();
-  test_signal();
   test_sleep();
   CHECK_EQ(uv_loop_close(loop), 0);
   printf("pass uv-loop (%d-bit pointers)\n", (int) (8 * sizeof(void*)));

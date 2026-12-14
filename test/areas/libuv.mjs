@@ -16,7 +16,7 @@ const interrupt = (title, how, mode, status, ...has) => w('uv-interrupt', {
 });
 
 export default [
-  w('uv-loop', { name: 'uv-loop', cmd: (t) => [t.node, `${t.tests}/lib/driver.mjs`, t.mod('uv-loop')], expect: { okCount: 10 } }),
+  w('uv-loop', { name: 'uv-loop', cmd: (t) => [t.node, `${t.tests}/lib/driver.mjs`, t.mod('uv-loop')], expect: { okCount: 9 } }),
   w('uv-fs', { name: 'uv-fs', sh: run('uv-fs'), expect: { okCount: 11 } }),
   w('uv-tty', { name: 'uv-tty on a pty', needs: ['build', 'pty'], timeout: 90,
     sh: `python3 "$TESTS/lib/pty-run.py" 60 "$NODE" "$HOST" "$M/uv-tty.wasm" tty tty`,
