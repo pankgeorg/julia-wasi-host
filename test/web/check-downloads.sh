@@ -25,6 +25,9 @@ if [[ ! -r $WASM_MODULE ]]; then
 fi
 mkdir -p "$WORK"
 WORK=$(realpath "$WORK")
+# Chromium aborts when its singleton socket's path, under TMPDIR, is longer than a socket
+# address holds; the browser keeps the caller's temporary directory, not WORK's.
+browser_tmp=${TMPDIR:-/tmp}
 export TMPDIR=$WORK
 export WEB_PKG_FIXTURE=$WORK/server
 
@@ -74,7 +77,7 @@ done
 if [[ $(basename "$BROWSER") != *firefox* ]]; then
     flags+=(--browser-flag=--proxy-server=http://127.0.0.1:9 --browser-flag=--disable-quic)
 fi
-"$NODE" "$here/serve.mjs" --browser="$BROWSER" --profile="$profile" --keep-profile \
+TMPDIR=$browser_tmp "$NODE" "$here/serve.mjs" --browser="$BROWSER" --profile="$profile" --keep-profile \
     --map=h="$here/../.." --file=/julia.wasm="$WASM_MODULE" \
     --file=/share.tar="$bundle" --file=/case.json="$casefile" \
     --handler="$here/downloads-server.mjs" --timeout=210 \
