@@ -84,14 +84,22 @@ and wasm64.
 | task-memory probe and task scripts (no runner) | core: task stacks and memory: ...; julia: task stacks ..., tasks suspended deep ..., pipe writes queued from tasks | |
 | check-linked-heap-header.sh, profile.jl (no runner) | julia: a package header in the linked image is refused; profiler samples ... | |
 
-Removed without a replacement, as no check ran them and they assert nothing a
-test does not: guest-jit-repl/image-tier.jl and gc-ceiling/recover.jl (no
-caller), seed-build-id.jl (prints a value), build-signal-watch.sh (wrapped two
-fixture targets), t16's SPAWN_FDS_JULIA_CORE block (no build defined it).
+guest-jit-repl/image-tier.jl, which no check ran, is now jit: run-time code:
+generated methods and older worlds on the installed compiler command.
 
-Removed measurement modes, which print costs and assert nothing: tasks/depth.jl
-and tasks/switch.jl, signal-exit.py --matrix, and idbfs-check.mjs's fill,
-hydrate, suspend and OPFS steps. mmap.jl's explicit, finalize and exit modes,
+Removed without a replacement, as no check ran them and they assert nothing a
+test does not: gc-ceiling/recover.jl (no caller; core: GC ceiling keeps its
+exhaustion, weak reference, finalizer and retry checks), seed-build-id.jl
+(prints a value), build-signal-watch.sh (wrapped two fixture targets), t16's
+SPAWN_FDS_JULIA_CORE block (no build defined it).
+
+Removed measurement modes, which print costs: tasks/depth.jl and
+tasks/switch.jl, signal-exit.py --matrix, and idbfs-check.mjs's fill, hydrate,
+suspend and OPFS steps. One of them also asserted something: the suspend step
+checked that 5,000 IndexedDB reads through a JSPI-suspending import return all
+their bytes. That is the browser's behaviour rather than the host's, and no
+test now makes it; the storage cases read IndexedDB through the host's own
+path. mmap.jl's explicit, finalize and exit modes,
 run only by hand before, are now tests; the last two end with the write-back
 failure reported at exit, status 1.
 
