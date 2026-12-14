@@ -18,7 +18,7 @@ BUILD to its build directory and WORK to a scratch directory as needed.
 | Files, paths, signals, spawn | group/paths | JULIA_SOURCE, WORK, RUNTIME_BUILD64, or WIDTH=32 and RUNTIME_BUILD32 |
 | Terminal | repl | INSTALL, Python 3, Unix PTY |
 | Package manager | pkg --project=/path/to/project | INSTALL |
-| Julia runtime, GC, compiler | test/guest-jit-eh/check-jit-eh.sh 64 eh | See driver header and guest-jit-image.sh |
+| Julia runtime, GC, compiler | test/guest-jit-worlds/check-jit-worlds.sh 64 eh | See driver header and guest-jit-image.sh |
 | Numerical runtime | test/lapack-empty-workspace.jl | INSTALL |
 | Package-image wire format | test/pkgimage-format/check.mjs | Node |
 | Builder inputs and service index | test/package-inputs.mjs | Node |

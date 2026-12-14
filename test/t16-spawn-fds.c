@@ -5,17 +5,6 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <wasi/api.h>
-#ifdef SPAWN_FDS_JULIA_CORE
-#include "julia.h"
-void jl_init_(jl_image_buf_t);
-void libsupport_init(void);
-void jl_wasm_set_root_suspendable(int);
-void *jl_image_pointers[6];
-void *jl_image_unpack;
-uint32_t jl_system_image_checksum;
-const char jl_system_image_data[1];
-size_t jl_system_image_size;
-#endif
 
 static uv_loop_t* loop;
 static uv_tcp_t client;
@@ -401,12 +390,6 @@ int main(int argc, char** argv) {
   int fd;
 
   test_init();
-#ifdef SPAWN_FDS_JULIA_CORE
-  libsupport_init();
-  jl_options.compile_enabled = JL_OPTIONS_COMPILE_MIN;
-  jl_init_((jl_image_buf_t){ JL_IMAGE_KIND_NONE });
-  jl_wasm_set_root_suspendable(1);
-#endif
   self = argv[0];
   if (argc > 1 && strcmp(argv[1], "env") == 0) return child_env();
   if (argc > 1 && strcmp(argv[1], "rest") == 0) return child_rest();
@@ -474,8 +457,6 @@ int main(int argc, char** argv) {
   check_read_ahead();
   check_files();
   check_grandchild();
-#ifndef SPAWN_FDS_JULIA_CORE
   CHECK_EQ(uv_loop_close(loop), 0);
-#endif
   return 0;
 }
