@@ -71,7 +71,7 @@ export const FS = [
 // apply (Desc gives the rest a failing default).
 export const SOCKET = [
   'accept', 'bind', 'connect', 'getopt', 'listen', 'mcast', 'nread', 'peername', 'poll',
-  'pread', 'pwrite', 'read', 'recvfrom', 'seek', 'sendto', 'setopt', 'shutdown',
+  'pread', 'pwrite', 'read', 'readv', 'recvfrom', 'seek', 'sendto', 'setopt', 'shutdown',
   'shutdownWrite', 'sockname', 'stat', 'write',
 ];
 

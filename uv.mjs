@@ -420,21 +420,8 @@ export function uvHost({ mem, kernel, sys, is64, processes = true, env = {} }) {
     [OP.RECVFROM](req, res) {
       const d = k.get(mem.i32(req));
       if (!d) return -E.BADF;
-      const iov = mem.iovecs(mem.size(req + 8), mem.size(req + 8 + S));
-      const total = iov.reduce((s, [, len]) => s + len, 0);
-      const tmp = new Uint8Array(total);
-      let r = typeof d.recvfrom === 'function' ? d.recvfrom(tmp) : d.read(tmp);
-      if (typeof r === 'number') {
-        if (r < 0) return r;
-        r = { count: r, truncated: false, addr: null };
-      }
-      let off = 0;
-      for (const [p, len] of iov) {
-        if (off >= r.count) break;
-        const m = Math.min(len, r.count - off);
-        mem.u8.set(tmp.subarray(off, off + m), p);
-        off += m;
-      }
+      const r = mem.readInto(d, mem.iovecs(mem.size(req + 8), mem.size(req + 8 + S)));
+      if (typeof r === 'number') return r;
       const p = Number(res);
       mem.setU64(p, BigInt(r.count));
       mem.setU32(p + 8, r.truncated ? 1 : 0);

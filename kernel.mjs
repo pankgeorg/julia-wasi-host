@@ -134,6 +134,35 @@ export class Memory {
     }
     return out;
   }
+  // One read of descriptor `d` into `bufs` ([pointer, size] pairs), straight
+  // into memory. Every buffer is checked before anything is taken (-E.FAULT
+  // if one is outside the memory), and a request with no bytes still asks
+  // the descriptor. A stream fills the buffers in order, with one read of
+  // the descriptor when it has readv(views); a descriptor of messages
+  // (recvfrom) gives one message across them and drops what does not fit.
+  // Returns {count, truncated, addr} or -errno.
+  readInto(d, bufs) {
+    const end = this.buffer.byteLength;
+    let total = 0;
+    for (const [p, len] of bufs) {
+      if (p + len > end) return -E.FAULT;
+      total += len;
+    }
+    const full = bufs.filter(([, len]) => len > 0);
+    if (typeof d.recvfrom === 'function') {
+      const tmp = new Uint8Array(Math.min(total, d.nread()));
+      const r = d.recvfrom(tmp);
+      if (typeof r === 'number') return r;
+      for (let i = 0, off = 0; off < r.count; off += full[i++][1])
+        this.u8.set(tmp.subarray(off, Math.min(r.count, off + full[i][1])), full[i][0]);
+      return r;
+    }
+    let r;
+    if (full.length <= 1) r = d.read(full.length ? this.bytes(...full[0]) : new Uint8Array(0));
+    else if (typeof d.readv === 'function') r = d.readv(full.map(([p, len]) => this.bytes(p, len)));
+    else r = readEach(d, full.length, (i) => this.bytes(...full[i]));
+    return r < 0 ? r : { count: r, truncated: false, addr: null };
+  }
   // A NULL-terminated or counted array of C strings.
   cstrs(p, count) {
     const out = [];
@@ -143,6 +172,20 @@ export class Memory {
 }
 
 // An open file description: what descriptors (and children) refer to.
+// Reads descriptor `d` into views(0), views(1), ... (n of them), one read
+// each, until a read comes back short. Returns the bytes read or -errno.
+export function readEach(d, n, views) {
+  let count = 0;
+  for (let i = 0; i < n; i++) {
+    const u8 = views(i);
+    const r = d.read(u8);
+    if (r < 0) return count === 0 ? r : count;
+    count += r;
+    if (r < u8.length) break;
+  }
+  return count;
+}
+
 export class Desc {
   constructor(kind, filetype) {
     this.kind = kind;
@@ -507,6 +550,11 @@ export class PipeEnd extends Desc {
     this.queued -= n;
     this.notifyDrain();
     return n;
+  }
+  readv(views) {
+    if (!this.canRead) return -E.BADF;
+    if (this.sharedInput) return this.sharedInput.readv(views);
+    return readEach(this, views.length, (i) => views[i]);
   }
   write(u8, all = false) {
     if (!this.canWrite) return -E.BADF;

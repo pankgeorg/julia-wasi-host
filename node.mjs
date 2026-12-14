@@ -15,7 +15,7 @@ import tty from 'node:tty';
 import child_process from 'node:child_process';
 import process from 'node:process';
 
-import { E, FT, POLL, KIND, Desc, PipeEnd, errnoOf, byteString, byteText } from './kernel.mjs';
+import { E, FT, POLL, KIND, Desc, PipeEnd, readEach, errnoOf, byteString, byteText } from './kernel.mjs';
 import { FileDesc, seekTo, fileId, byteFileSystem } from './wasi.mjs';
 
 const pathBuffer = (p) => Buffer.from(p, 'latin1');
@@ -91,9 +91,10 @@ class SharedPipeInput extends Desc {
     this.eof = false;
     this.error = 0;
   }
-  read(u8) {
+  read(u8) { return this.readv([u8]); }
+  readv(views) {
     try {
-      const n = fs.readSync(this.nfd, u8, 0, u8.length, null);
+      const n = fs.readvSync(this.nfd, views, null);
       this.eof = n === 0;
       if (this.timer !== null) clearTimeout(this.timer);
       this.timer = null;
@@ -341,15 +342,19 @@ export class Stdio extends Desc {
     this.outSize = 0;
     for (const resolve of this.drained.splice(0)) resolve();
   }
+  // One read of the host descriptor, which other processes may share.
+  readv(views) {
+    if (!this.canRead) return -E.BADF;
+    if (!this.direct) return readEach(this, views.length, (i) => views[i]);
+    try {
+      const n = fs.readvSync(this.nfd, views, this.pos);
+      if (this.pos !== null) this.pos += n;
+      return n;
+    } catch (e) { return -errnoOf(e); }
+  }
   read(u8) {
     if (!this.canRead) return -E.BADF;
-    if (this.direct) {
-      try {
-        const n = fs.readSync(this.nfd, u8, 0, u8.length, this.pos);
-        if (this.pos !== null) this.pos += n;
-        return n;
-      } catch (e) { return -errnoOf(e); }
-    }
+    if (this.direct) return this.readv([u8]);
     this.startStream();
     if (this.inbox.size > 0) {
       const n = this.inbox.take(u8);

@@ -1,0 +1,218 @@
+// This file is a part of Julia. License is MIT: https://julialang.org/license
+
+// Reads and writes of the portable host (kernel.mjs, wasi.mjs, uv.mjs) on
+// descriptors of the kernel, at both widths.
+
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import { E, Kernel, Memory, PipeEnd } from '../../kernel.mjs';
+import { uvHost } from '../../uv.mjs';
+import { nodeSystem } from '../../node.mjs';
+import { OP } from '../../abi.mjs';
+
+const sys = {
+  identity: () => ({ uid: 0, gid: 0 }),
+  signal: () => 0,
+  monotonicNs: () => process.hrtime.bigint(),
+  setImmediate, clearImmediate,
+};
+
+function host(is64) {
+  const memory = new WebAssembly.Memory({ initial: 32 });
+  const mem = new Memory(is64, () => memory);
+  const kernel = new Kernel();
+  const uv = uvHost({ mem, kernel, sys, is64 });
+  return { memory, mem, kernel, uv, P: is64 ? BigInt : Number };
+}
+
+// A stream that records the buffers it is given.
+class Recorder {
+  constructor(data) { this.data = data; this.seen = []; }
+  read(u8) {
+    this.seen.push(u8);
+    const n = Math.min(u8.length, this.data.length);
+    if (n === 0) return -E.AGAIN;
+    u8.set(this.data.subarray(0, n));
+    this.data = this.data.subarray(n);
+    return n;
+  }
+  nread() { return this.data.length; }
+}
+
+for (const is64 of [false, true]) {
+  const width = is64 ? 64 : 32;
+  const { memory, mem, kernel, uv, P } = host(is64);
+  const S = mem.S;
+  const iov = (at, list) => list.forEach(([p, n], i) => { mem.setSize(at + 2 * i * S, p); mem.setSize(at + (2 * i + 1) * S, n); });
+
+  // RECVFROM reads a stream straight into the module's buffers, which may
+  // be far larger than what is there: no copy of their size is made.
+  {
+    const d = new Recorder(Uint8Array.from({ length: 10 }, (_, i) => i + 1));
+    const fd = kernel.alloc(d);
+    mem.setI32(0, fd);
+    iov(1024, [[4096, 6], [8192, 100000]]);
+    mem.setSize(8, 1024);
+    mem.setSize(8 + S, 2);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), 0);
+    assert.equal(mem.u64(512), 10n);
+    assert.deepEqual([...mem.bytes(4096, 6)], [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual([...mem.bytes(8192, 4)], [7, 8, 9, 10]);
+    assert.ok(d.seen.every((u8) => u8.buffer === memory.buffer), 'reads go to the module memory');
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), -E.AGAIN);
+    kernel.close(fd);
+    console.log(`ok ${width} RECVFROM reads a stream into memory`);
+  }
+
+  // A pipe read through several buffers takes what is queued, in order.
+  {
+    const [r, w] = PipeEnd.pair(kernel, false);
+    const rfd = kernel.alloc(r), wfd = kernel.alloc(w);
+    assert.equal(w.write(Uint8Array.of(1, 2, 3)), 3);
+    mem.setI32(0, rfd);
+    iov(1024, [[4096, 2], [8192, 1 << 20]]);
+    mem.setSize(8, 1024);
+    mem.setSize(8 + S, 2);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), 0);
+    assert.equal(mem.u64(512), 3n);
+    assert.deepEqual([...mem.bytes(4096, 2), ...mem.bytes(8192, 1)], [1, 2, 3]);
+    kernel.close(wfd);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), 0);
+    assert.equal(mem.u64(512), 0n);
+    kernel.close(rfd);
+    console.log(`ok ${width} RECVFROM reads a pipe across buffers`);
+  }
+
+  // A datagram goes across the buffers whole; what does not fit is dropped.
+  {
+    const msg = Uint8Array.of(9, 8, 7, 6, 5);
+    const d = {
+      msgs: [msg], refs: 0, release() {},
+      nread() { return this.msgs[0]?.length ?? 0; },
+      recvfrom(u8) {
+        const m = this.msgs.shift();
+        if (!m) return -E.AGAIN;
+        u8.set(m.subarray(0, u8.length));
+        return { count: Math.min(u8.length, m.length), truncated: m.length > u8.length,
+          addr: { family: 'inet', address: '127.0.0.1', port: 7 } };
+      },
+    };
+    const fd = kernel.alloc(d);
+    mem.setI32(0, fd);
+    iov(1024, [[4096, 2], [8192, 2]]);
+    mem.setSize(8, 1024);
+    mem.setSize(8 + S, 2);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), 0);
+    assert.equal(mem.u64(512), 4n);
+    assert.equal(mem.u32(520), 1);
+    assert.deepEqual([...mem.bytes(4096, 2), ...mem.bytes(8192, 2)], [9, 8, 7, 6]);
+    assert.equal(mem.u16(512 + 16 + 2), 7);
+    kernel.close(fd);
+    console.log(`ok ${width} RECVFROM gives one datagram across buffers`);
+  }
+
+  // An empty request still reaches the descriptor: a write-only pipe says
+  // EBADF, with no buffers, with empty buffers, and with one of each.
+  {
+    const [, w] = PipeEnd.pair(kernel, false);
+    const wfd = kernel.alloc(w);
+    mem.setI32(0, wfd);
+    mem.setSize(8, 1024);
+    for (const list of [[], [[4096, 0]], [[4096, 0], [8192, 0]]]) {
+      iov(1024, list);
+      mem.setSize(8 + S, list.length);
+      assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), -E.BADF);
+    }
+    kernel.close(wfd);
+    console.log(`ok ${width} RECVFROM of nothing from a write-only pipe is EBADF`);
+  }
+
+  // Every buffer is checked before anything is taken: a request with a
+  // buffer outside the memory fails with EFAULT and leaves the stream's or
+  // the datagram's bytes queued.
+  {
+    const outside = memory.buffer.byteLength - 1;
+    const [r, w] = PipeEnd.pair(kernel, false);
+    const rfd = kernel.alloc(r), wfd = kernel.alloc(w);
+    assert.equal(w.write(Uint8Array.of(1, 2)), 2);
+    mem.setI32(0, rfd);
+    iov(1024, [[4096, 2], [outside, 2]]);
+    mem.setSize(8, 1024);
+    mem.setSize(8 + S, 2);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), -E.FAULT);
+    assert.equal(r.nread(), 2);
+    iov(1024, [[4096, 1], [8192, 1]]);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), 0);
+    assert.deepEqual([mem.u8[4096], mem.u8[8192]], [1, 2]);
+    kernel.close(rfd);
+    kernel.close(wfd);
+
+    const d = {
+      msgs: [Uint8Array.of(9, 8, 7)], refs: 0, release() {},
+      nread() { return this.msgs[0]?.length ?? 0; },
+      recvfrom(u8) {
+        const m = this.msgs.shift();
+        u8.set(m.subarray(0, u8.length));
+        return { count: Math.min(u8.length, m.length), truncated: m.length > u8.length, addr: null };
+      },
+    };
+    const fd = kernel.alloc(d);
+    mem.setI32(0, fd);
+    iov(1024, [[4096, 2], [outside, 2]]);
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), -E.FAULT);
+    assert.equal(d.msgs.length, 1);
+    kernel.close(fd);
+    console.log(`ok ${width} a request with a buffer outside the memory takes nothing`);
+  }
+  uv.dispose();
+}
+// A pipe whose bytes a child process also reads (a FIFO at the host) is read
+// with one host read per request, whatever the number of buffers, so the
+// child cannot take bytes from the middle of a request.
+for (const is64 of [false, true]) {
+  const memory = new WebAssembly.Memory({ initial: 1 });
+  const mem = new Memory(is64, () => memory);
+  const kernel = new Kernel();
+  const nsys = nodeSystem();
+  const uv = uvHost({ mem, kernel, sys: nsys, is64 });
+  const P = is64 ? BigInt : Number;
+  const S = mem.S;
+  const [r, w] = PipeEnd.pair(kernel, false);
+  const rfd = kernel.alloc(r);
+  kernel.alloc(w);
+  await new Promise((resolve, reject) => {
+    nsys.spawn(kernel, {
+      file: '/bin/true', argv: ['true'], env: [], cwd: os.tmpdir(), cwdFd: null,
+      stdio: [r, null, null], uid: null, gid: null, detached: false,
+    }, (status) => { if (status !== 0) reject(new Error(`spawn: ${status}`)); },
+    (code, sig) => (code === 0 && sig === 0 ? resolve() : reject(new Error(`child: ${code} ${sig}`))));
+  });
+  assert.ok(r.sharedInput, 'the pipe is shared with the child');
+  const other = r.sharedInput.open();
+  const taken = Buffer.alloc(1);
+  assert.equal(w.write(Uint8Array.of(1, 2, 3, 4, 5, 6), true), 6);
+  mem.setI32(0, rfd);
+  [[4096, 2], [4104, 2]].forEach(([p, n], i) => { mem.setSize(1024 + 2 * i * S, p); mem.setSize(1024 + (2 * i + 1) * S, n); });
+  mem.setSize(8, 1024);
+  mem.setSize(8 + S, 2);
+  const nfd = r.sharedInput.nfd;
+  const { readSync, readvSync } = fs;
+  let reads = 0;
+  const race = () => { if (++reads === 1) readSync(other, taken, 0, 1, null); };
+  fs.readSync = (...a) => { const n = readSync(...a); if (a[0] === nfd) race(); return n; };
+  fs.readvSync = (...a) => { const n = readvSync(...a); if (a[0] === nfd) race(); return n; };
+  try {
+    assert.equal(uv.imports.io(OP.RECVFROM, P(0), P(16 + 2 * S), P(512), P(160), 0n), 0);
+  } finally {
+    Object.assign(fs, { readSync, readvSync });
+    fs.closeSync(other);
+  }
+  assert.equal(reads, 1, 'one host read for the request');
+  assert.equal(mem.u64(512), 4n);
+  assert.deepEqual([...mem.bytes(4096, 2), ...mem.bytes(4104, 2), taken[0]], [1, 2, 3, 4, 5]);
+  uv.dispose();
+  kernel.closeAll();
+  nsys.dispose();
+  console.log(`ok ${is64 ? 64 : 32} a pipe shared with a child is read once per request`);
+}

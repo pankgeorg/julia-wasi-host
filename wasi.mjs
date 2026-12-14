@@ -507,20 +507,9 @@ export function wasi({ mem, kernel, sys, args, env, stackPointer = () => null, p
   // One attempt at a read into iovs; -E.AGAIN if nothing is there yet.
   const readOnce = (d, iovs, count) => {
     const bufs = mem.iovecs(iovs, count);
-    const want = bufs.reduce((s, [, len]) => s + len, 0);
-    if (want === 0) return 0;
-    if (bufs.length === 1) return d.read(mem.bytes(bufs[0][0], bufs[0][1]));
-    const tmp = new Uint8Array(want);
-    const r = d.read(tmp);
-    if (r <= 0) return r;
-    let off = 0;
-    for (const [ptr, len] of bufs) {
-      if (off >= r) break;
-      const take = Math.min(len, r - off);
-      mem.u8.set(tmp.subarray(off, off + take), ptr);
-      off += take;
-    }
-    return r;
+    if (bufs.every(([, len]) => len === 0)) return 0;
+    const r = mem.readInto(d, bufs);
+    return typeof r === 'number' ? r : r.count;
   };
   // Whether a read of d that found nothing must wait (blocking mode).
   const blocks = (d) => !d.nonblock && !(d instanceof FileDesc);
