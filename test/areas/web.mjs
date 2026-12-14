@@ -76,7 +76,7 @@ export default [
   ...both('persistent files, crash and offline Pkg', 'persist', {}),
   ...both('persistent store without an installation', 'persist-store', { needs: [] }),
   ...both('a read-only bundle', 'read-only-bundle', {}),
-  browser('packaged store: delayed metadata, digest relay', 'packaged-store', 'worker', { needs: [] }),
+  browser('packaged store: delayed metadata, digest relay, file views', 'packaged-store', 'worker', { needs: [] }),
   { name: 'downloads through the page', needs: ['browser', 'install', 'python'], timeout: 900,
     sh: 'WORK=$(mktemp -d "${TMPDIR:-/tmp}/dl.XXXXXX") && trap \'rm -rf "$WORK"\' EXIT && bash "$TESTS/web/check-downloads.sh"' },
   ...['blob-proxy', 'ambiguous-proxy', 'non-http-proxy', 'download-origin', 'opaque-proxy'].map((c) =>

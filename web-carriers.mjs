@@ -9,6 +9,20 @@ export async function fetchPackaging(url) {
   return response.json();
 }
 
+// The files of a package's file system `fs` ({parts, files}) as
+// {path, bytes}; part(i) gives a promise of part i's bytes. Each file range
+// must lie within its part; ranges may overlap, as the files only read
+// their part's bytes.
+export function packagedFiles(fs, part) {
+  const whole = (n) => Number.isSafeInteger(n) && n >= 0;
+  return fs.files.map(([path, i, offset, length]) => {
+    if (!(whole(i) && i < fs.parts.length && whole(offset) && whole(length)
+          && offset + length <= fs.parts[i].length))
+      throw new Error(`${path}: outside its package part`);
+    return { path, bytes: async () => (await part(i)).subarray(offset, offset + length) };
+  });
+}
+
 export class CarrierCache {
   constructor(packaging, name) {
     if (String(name).startsWith(packageCachePrefix)) throw new TypeError('reserved package image cache name');

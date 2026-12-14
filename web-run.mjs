@@ -208,7 +208,9 @@ export async function start({ module, is64, sys, args, env, preopens = [{ host: 
 // Everything from a description to a running module, in the realm that
 // calls it. `config`: {module (URL), args, env, bundles: [{url, at}] (tar
 // archives added to the MemFS below `at`), dirs (directories to create),
-// files: [{path, text} or {path, url}], readOnly: [path] (MemFS subtrees
+// files: [{path, text}, {path, url} or {path, bytes}; bytes() gives the
+// contents or a promise of them, which the file keeps without a copy],
+// readOnly: [path] (MemFS subtrees
 // protected after seeding, excluding mounted devices. Configured paths
 // must have no symbolic links in any component. Links within the subtree
 // are protected, and their targets keep their own protections), terminal
@@ -268,7 +270,8 @@ export async function boot(config, out, { fetchAsset = globalThis.fetch, digest,
       mark(`unpacked ${files} files from ${url}`);
     }));
     for (const d of config.dirs ?? []) if (!fs.seedConflict(d)) fs.mkdirSync(d, { recursive: true });
-    const readFile = async ({ path, text, url }) => {
+    const readFile = async ({ path, text, url, bytes }) => {
+      if (bytes !== undefined) return bytes();
       if (url === undefined) return new TextEncoder().encode(text);
       const r = await fetchAsset(url, { signal: loading });
       if (!r.ok) throw new Error(`${path}: ${url}: ${r.status}`);

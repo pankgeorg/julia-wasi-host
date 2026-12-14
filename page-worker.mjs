@@ -3,7 +3,7 @@
 import { hex } from './image-data.mjs';
 import { boot, errorText } from './web-run.mjs';
 import { workerHandler } from './web-worker.mjs';
-import { carrierReader, fetchPackaging } from './web-carriers.mjs';
+import { carrierReader, fetchPackaging, packagedFiles } from './web-carriers.mjs';
 
 function workerDigest() {
   if (globalThis.crypto?.subtle) return (bytes) => crypto.subtle.digest('SHA-256', bytes);
@@ -75,6 +75,7 @@ function packagedBoot(packaging, pkg, cacheName, reportMemory, total) {
     });
     const module = new URL(pkg.module, packaging).href;
     const imageDir = new URL('./', module).href;
+    const files = packagedFiles(pkg.fs, (i) => parts[i]);
     const parts = pkg.fs.parts.map(async (part) => {
       const bytes = new Uint8Array(await new Response(await read(part, loading)).arrayBuffer());
       if (bytes.length !== part.length || hex(new Uint8Array(await digest(bytes))) !== part.sha256)
@@ -94,13 +95,8 @@ function packagedBoot(packaging, pkg, cacheName, reportMemory, total) {
       memory = value;
       postMessage({ type: 'guest-memory', sample: 'startup', bytes: memory.buffer.byteLength });
     } : undefined;
-    const files = pkg.fs.files.map(([path], i) => ({ path, url: `vfs:${i}` }));
     async function fetchAsset(url, init) {
       url = String(url);
-      if (url.startsWith('vfs:')) {
-        const [, part, offset, length] = pkg.fs.files[Number(url.slice(4))];
-        return new Response((await parts[part]).subarray(offset, offset + length));
-      }
       if (url === module) {
         // Compilation and the memory-width probe consume the same download.
         let body;

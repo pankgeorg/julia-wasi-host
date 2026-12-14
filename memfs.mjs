@@ -104,6 +104,7 @@ class Node {
     const t = nowNs();
     this.atime = t; this.mtime = t; this.ctime = t; this.birth = t;
     this.data = null;        // file: Uint8Array of capacity >= length
+    this.borrowed = false;   // file: data is a view of bytes it must not change
     this.length = 0;
     this.entries = null;     // directory: Map name -> Node
     this.parent = null;      // directory: its parent
@@ -127,12 +128,22 @@ class Node {
   touch() { this.mtime = this.ctime = nowNs(); }
   // The file's bytes as a view of its contents.
   bytes() { return this.data === null ? new Uint8Array(0) : this.data.subarray(0, this.length); }
+  // Gives the file a copy of borrowed bytes before they change.
+  own() {
+    if (!this.borrowed) return;
+    this.data = this.data.slice(0, this.length);
+    this.borrowed = false;
+  }
   resize(n) {
     if (n > (this.data?.length ?? 0)) {
       const grown = new Uint8Array(Math.max(n, Math.min(2 * (this.data?.length ?? 0), n + (64 << 20))));
       if (this.data !== null) grown.set(this.data.subarray(0, this.length));
       this.data = grown;
-    } else if (n < this.length) this.data.fill(0, n, this.length);
+      this.borrowed = false;
+    } else if (n < this.length) {
+      this.own();
+      this.data.fill(0, n, this.length);
+    }
     this.length = n;
   }
 }
@@ -419,6 +430,7 @@ export class MemFS {
     else at = pos === null || pos === undefined ? f.pos : Number(pos);
     if (!len) return 0;
     if (at + len > node.length) this.setLength(node, at + len);
+    node.own();
     node.data.set(buf.subarray(off, off + len), at);
     if (pos === null || pos === undefined || (f.flags & C.O_APPEND)) f.pos = at + len;
     node.touch();
@@ -607,8 +619,8 @@ export class MemFS {
     return node.dev !== this.dev;
   }
 
-  // Not Node's: adds a file with `bytes` (kept, not copied) at `path`,
-  // creating its directories.
+  // Not Node's: adds a file with `bytes` (kept, and copied only before the
+  // file first changes) at `path`, creating its directories.
   addFile(path, bytes, mode = 0o644) {
     if (this.seedConflict(path)) return;
     const parts = MemFS.split(path, 'add');
@@ -623,6 +635,7 @@ export class MemFS {
     const node = new Node(this, S_IFREG | mode, dir.dev);
     if (node.dev !== this.dev) this.mounts.get(node.dev).reserve(node, 0, bytes.length);
     node.data = bytes;
+    node.borrowed = true;
     node.length = bytes.length;
     if (dir.entries.has(name)) this.unlinkEntry(dir, name, dir.entries.get(name));
     this.link(dir, name, node);

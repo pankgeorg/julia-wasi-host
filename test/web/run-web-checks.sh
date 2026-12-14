@@ -16,7 +16,7 @@
 #   --case persist worker   reload, crash and offline Pkg in a kept profile
 #   --case persist-reload worker   write and verify after reopening, in a kept profile
 #   --case persist-store worker   filesystem only, no Julia installation
-#   --case packaged-store worker  delayed metadata and split-image digest relay
+#   --case packaged-store worker  delayed metadata, split-image digest relay, file views
 # A run's log is $WORK/case-CASE-WHERE-I.log and its output $WORK/case-CASE-WHERE-I.out.
 # --page serves PAGE (paths under /h are this repository, under /t test/web) with a
 # fresh profile; its log is $WORK/NAME.log. --interrupted ends a running --case hang
@@ -265,7 +265,9 @@ packaged_store_cases() {
   local query=relay
   if [[ ${BROWSER##*/} == *firefox* ]]; then query+='&force-digest'; fi
   server packaged-delay "${common[@]}" "$@" "$page" &&
-    server packaged-relay "${common[@]}" --query="$query" "$@" "$page"
+    server packaged-relay "${common[@]}" --query="$query" "$@" "$page" &&
+    server packaged-adjacent "${common[@]}" --query=views=adjacent "$@" "$page" &&
+    server packaged-overlapping "${common[@]}" --query=views=overlapping "$@" "$page"
 }
 
 if [ -n "$one" ]; then

@@ -44,13 +44,20 @@ const packaging = {
     [name, { size: bytes.length, sha256: hash(bytes) }])),
 };
 
+// ?views=adjacent or overlapping: three files over the same part.
+const viewsOf = (layout) => !layout ? packaging : { ...packaging, fs: { ...packaging.fs, files: [
+  ['/home/a', 0, 0, 5],
+  layout === 'adjacent' ? ['/home/b', 0, 5, 3] : ['/home/b', 0, 3, 5],
+  ['/home/c', 0, 8, 5],
+] } };
+
 export default function handle(req, res, url) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (url.pathname === '/h/test/web/packaged-store.html' && url.searchParams.has('relay'))
     res.setHeader('Content-Security-Policy', 'sandbox allow-scripts');
   if (!url.pathname.startsWith('/package/')) return false;
   const name = url.pathname.slice('/package/'.length);
-  const json = name === 'packaging.json' ? packaging : name === 'guest.wasm.data.json' ? manifest : null;
+  const json = name === 'packaging.json' ? viewsOf(url.searchParams.get('views')) : name === 'guest.wasm.data.json' ? manifest : null;
   if (json) res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(json));
   else if (Object.hasOwn(assets, name)) res.writeHead(200, { 'Content-Type': 'application/wasm' }).end(assets[name]);
   else res.writeHead(404).end();
