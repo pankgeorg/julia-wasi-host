@@ -35,8 +35,8 @@ const fixtureCase = (kase, fixture, { widths = ['64'] } = {}) => widths.flatMap(
     sh: `${rwc} --case ${kase}${widths.length > 1 ? w : ''} ${where} 1 --timeout=150`,
     widths: [w], fixtures: [fixture], slow: w === '32',
   })));
-const watchModes = ['', '-terminal', '-close-hup', '-close-term', '-observe-hup', '-observe-term', '-open-exit',
-  '-close-before-poll', '-reopen-before-poll', '-libc-dispositions', '-callback-close'];
+const watchModes = ['', '.terminal', '.close-hup', '.close-term', '.observe-hup', '.observe-term', '.open-exit',
+  '.close-before-poll', '.reopen-before-poll', '.libc-dispositions', '.callback-close'];
 
 const probeKeys = ['"jspiSuspends": true', '"memory64": "ok"', '"exnref": true', '"tailCall": true'];
 
@@ -89,8 +89,8 @@ export default [
   ...fixtureCase('file-mapping', 'web-file-mapping'),
   ...fixtureCase('file-watch', 'uv-fs-event'),
   ...fixtureCase('signal-dispositions', 'web-signals'),
-  ...fixtureCase('signal-default-term', 'web-signals'),
-  ...fixtureCase('signal-default-pipe', 'web-signals'),
+  ...fixtureCase('signal-dispositions.default-term', 'web-signals'),
+  ...fixtureCase('signal-dispositions.default-pipe', 'web-signals'),
   ...fixtureCase('signal-self-int', 'gc-ceiling'),
   ...fixtureCase('gc-ceiling', 'gc-ceiling', { widths: ['64', '32'] }),
   ...watchModes.flatMap((m) => fixtureCase(`signal-watch${m}`, 'signal-watch', { widths: ['64', '32'] })),

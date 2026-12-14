@@ -2,31 +2,23 @@
  "extends": "_tmp",
  "config": {
   "module": "/fixtures64/web-signals.wasm",
-  "args": [
-   "signals",
-   "dispositions"
-  ]
+  "args": ["signals", "dispositions"]
  },
  "steps": [
-  {
-   "expect": "ok self probe and ignored signals returned 0; stop UV_ENOSYS; invalid UV_EINVAL; groups UV_EPERM",
-   "timeout": 60
+  {"expect": "ok self probe and ignored signals returned 0; stop UV_ENOSYS; invalid UV_EINVAL; groups UV_EPERM", "timeout": 60},
+  {"expect": "ok caught one self SIGUSR1; broken pipe returned EPIPE and delivered one SIGPIPE", "timeout": 60},
+  {"expect": "ok ignored SIGPIPE: write returned EPIPE", "timeout": 60},
+  {"expect": "ok spawn UV_ENOSYS; kill by failed child handle and foreign pid UV_ESRCH", "timeout": 60},
+  {"exit": 0, "timeout": 60}
+ ],
+ "variants": {
+  "default-term": {
+   "config": {"args": ["signals", "default-term"]},
+   "steps": [{"expect": "ok sending self SIGTERM", "timeout": 60}, {"exit": 143, "timeout": 60}]
   },
-  {
-   "expect": "ok caught one self SIGUSR1; broken pipe returned EPIPE and delivered one SIGPIPE",
-   "timeout": 60
-  },
-  {
-   "expect": "ok ignored SIGPIPE: write returned EPIPE",
-   "timeout": 60
-  },
-  {
-   "expect": "ok spawn UV_ENOSYS; kill by failed child handle and foreign pid UV_ESRCH",
-   "timeout": 60
-  },
-  {
-   "exit": 0,
-   "timeout": 60
+  "default-pipe": {
+   "config": {"args": ["signals", "default-pipe"]},
+   "steps": [{"expect": "ok writing to a pipe with its read end closed", "timeout": 60}, {"exit": 141, "timeout": 60}]
   }
- ]
+ }
 }

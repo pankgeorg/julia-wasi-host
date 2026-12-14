@@ -2,7 +2,7 @@
 
 // Runs a case in this page (?where=page) or in a dedicated worker
 // (?where=worker, the default) and reports to serve.mjs. A case
-// (?case=URL, at ?width=32 or 64, default 64) is JSON: {config (web-run.mjs
+// (?case=URL, at ?width=32 or 64, default 64, and ?variant=NAME) is JSON: {config (web-run.mjs
 // boot), steps}, expanded by cases.mjs, with steps as the pseudo-terminal
 // driver's:
 //   {"expect": REGEX, "timeout": S}  output (1 and 2 together) matches, after
@@ -32,7 +32,7 @@ const t0 = performance.now();
 const secs = () => ((performance.now() - t0) / 1000).toFixed(2);
 
 const caseUrl = new URL(q.get('case'), location.href);
-const kase = await loadCase(caseUrl, q.get('width') ?? '64', async (u) => (await fetch(u)).text());
+const kase = await loadCase(caseUrl, q.get('width') ?? '64', async (u) => (await fetch(u)).text(), q.get('variant') ?? undefined);
 if (kase.config.args) kase.config.args = kase.config.args.map((arg) => arg.replaceAll('{origin}', location.origin));
 if (kase.config.env) for (const [key, value] of Object.entries(kase.config.env))
   kase.config.env[key] = value.replaceAll('{origin}', location.origin);

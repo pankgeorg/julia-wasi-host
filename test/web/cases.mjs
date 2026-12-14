@@ -6,16 +6,20 @@
 // wins for the same path), and `env`, which merges with the base's. A null removes
 // what the base sets, a key of config or a variable of env. Without steps of its own
 // a case takes the base's. In the text of a case, {width} is the memory width it runs
-// at (32 or 64) and {NAME} is vars[width][NAME].
+// at (32 or 64) and {NAME} is vars[width][NAME]. A case's variants ({NAME: {config,
+// steps}}) extend the case the same way; FILE.NAME names one.
 
-export async function loadCase(url, width, read) {
+export async function loadCase(url, width, read, variant) {
   const text = await read(url);
   const raw = JSON.parse(text);
   const vars = { width, ...(raw.vars?.[width] ?? {}) };
   const kase = JSON.parse(text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)));
-  if (!kase.extends) return { config: kase.config, steps: kase.steps };
-  const base = await loadCase(new URL(kase.extends + '.json', url), width, read);
-  return { config: merge(base.config, kase.config ?? {}), steps: kase.steps ?? base.steps };
+  const base = kase.extends ? await loadCase(new URL(kase.extends + '.json', url), width, read) : { config: {} };
+  const own = { config: merge(base.config, kase.config ?? {}), steps: kase.steps ?? base.steps };
+  if (variant == null) return own;
+  const v = kase.variants?.[variant];
+  if (!v) throw new Error(`${url} has no variant ${variant}`);
+  return { config: merge(own.config, v.config ?? {}), steps: v.steps ?? own.steps };
 }
 
 function merge(base, over) {

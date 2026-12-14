@@ -8,7 +8,8 @@
 #   run-web-checks.sh --page NAME [serve.mjs options...] PAGE
 #   run-web-checks.sh --interrupted INT|TERM
 #
-# --case runs cases/CASE.json N times (default 1) in WHERE (worker or page) and
+# --case runs cases/CASE.json (FILE.VARIANT: a variant of cases/FILE.json) N times
+# (default 1) in WHERE (worker or page) and
 # reports each run's status, for example
 #   run-web-checks.sh --case e-1plus1 worker 10
 # CASE32 and CASE64 run CASE at that memory width. Besides the cases:
@@ -187,15 +188,19 @@ serve() {
     server "$n" --map=h=../.. --timeout=900 "$@" /h/test/web/hang.html
     rc=$?
   else
-    # NAME32 and NAME64 run cases/NAME.json at that width.
-    local width=64
-    if [[ ! -f $here/cases/$c.json && $c =~ ^(.*)(32|64)$ && -f $here/cases/${BASH_REMATCH[1]}.json ]]; then
+    # NAME32 and NAME64 run cases/NAME.json at that width; FILE.VARIANT runs a variant of
+    # cases/FILE.json.
+    local width=64 variant=
+    if [[ ! -f $here/cases/$c.json && $c =~ ^(.*)(32|64)$ && -f $here/cases/${BASH_REMATCH[1]%%.*}.json ]]; then
       c=${BASH_REMATCH[1]} width=${BASH_REMATCH[2]}
+    fi
+    if [[ ! -f $here/cases/$c.json && $c == *.* && -f $here/cases/${c%%.*}.json ]]; then
+      variant=${c#*.} c=${c%%.*}
     fi
     server "$n" "${host_maps[@]}" "${inputs[@]}" --out="$WORK/$n.out" \
       --file=/base/boot.jl=${JULIA_SOURCE:?}/base/boot.jl \
       --file=/base/optimized_generics.jl=${JULIA_SOURCE:?}/base/optimized_generics.jl \
-      --timeout=900 --query="case=/h/test/web/cases/$c.json&where=$where&width=$width" "$@" /h/test/web/run.html
+      --timeout=900 --query="case=/h/test/web/cases/$c.json&where=$where&width=$width${variant:+&variant=$variant}" "$@" /h/test/web/run.html
     rc=$?
   fi
   if [[ $rc -eq 0 && $c == jit-install-csp ]] &&
