@@ -1,6 +1,6 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
-#include "../check.h"
+#include "../lib/check.h"
 #include <fcntl.h>
 #include <sys/mman.h>
 

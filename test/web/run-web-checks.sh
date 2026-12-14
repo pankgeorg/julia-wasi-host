@@ -306,9 +306,9 @@ done
 serve services services worker || fail "services: status $?"
 sed 's/^/  /' "$WORK/services.out"
 check_services services
-"$NODE" "$here/dns-check.mjs" > "$WORK/dns-check.log" 2>&1 || fail "dns-check: $(tail -1 "$WORK/dns-check.log")"
+"$NODE" "$here/../unit/dns.mjs" > "$WORK/dns-check.log" 2>&1 || fail "dns-check: $(tail -1 "$WORK/dns-check.log")"
 tail -1 "$WORK/dns-check.log" | sed 's/^/  /'
-"$NODE" "$here/loopback-check.mjs" > "$WORK/loopback-check.log" 2>&1 || fail "loopback-check: $(tail -1 "$WORK/loopback-check.log")"
+"$NODE" "$here/../unit/loopback.mjs" > "$WORK/loopback-check.log" 2>&1 || fail "loopback-check: $(tail -1 "$WORK/loopback-check.log")"
 tail -1 "$WORK/loopback-check.log" | sed 's/^/  /'
 
 if [[ -n ${JIT_INSTALL:-} ]]; then

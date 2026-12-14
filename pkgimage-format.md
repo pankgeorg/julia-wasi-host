@@ -424,7 +424,7 @@ indexed by ROOTS and R symbol indices. An unused symbol can be null.
 effects. The reference uses immutable input byte views throughout an admission
 operation and Web Crypto for SHA-256.
 
-`test/pkgimage-format/vectors/wasm32` and `wasm64` each hold a `golden.hex`
+`test/unit/pkgimage-vectors/wasm32` and `wasm64` each hold a `golden.hex`
 file and a `vectors.json` receipt. Each hex line contains a filename, one
 space and the exact bytes in lowercase hex. The group has two register
 SPECSIG entries with invoke wrappers. The entries load their frame-cell value
@@ -446,8 +446,8 @@ inputs that a rejection entry does not override.
 Run the fixture with Node 24 from the Julia tree.
 
 ```sh
-node test/pkgimage-format/check.mjs
-node test/pkgimage-format/check.mjs --emit /path/to/vectors
+node test/unit/pkgimage-format.mjs
+node test/unit/pkgimage-format.mjs --emit /path/to/vectors
 ```
 
 The first invocation reproduces and compares all golden files byte for byte.

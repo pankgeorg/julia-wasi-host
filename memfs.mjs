@@ -1,7 +1,7 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
 // A file system in memory with the synchronous functions of Node's `fs` that
-// wasi.mjs and uv.mjs call (portable-check.mjs lists them): paths are
+// wasi.mjs and uv.mjs call (test/unit/portable.mjs lists them): paths are
 // absolute, symbolic links are followed as a kernel does, errors carry a
 // POSIX `code`, and stat results have Node's fields (BigInt with
 // {bigint: true}). It has one owner (`uid`, `gid`) and checks only the

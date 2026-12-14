@@ -26,8 +26,8 @@ link_fixture() {
     printf '%s raw_bytes=%s gzip_bytes=%s\n' "$(basename "$wasm" .wasm)" "$(stat -c %s "$wasm")" \
         "$(gzip -n -6 -c "$wasm" | wc -c)"
 }
-# The seed of the IR-only build WASI_JULIA_PRODUCER, or WASI_JIT_IMAGE (guest-jit-image.sh).
-. "$here/../guest-jit-image.sh"
+# The seed of the IR-only build WASI_JULIA_PRODUCER, or WASI_JIT_IMAGE (lib/jit-image.sh).
+. "$here/../lib/jit-image.sh"
 jit_image_args 0
 wasm=$out/worlds-$width.wasm
 link_fixture "$out/wasm$width" "${jit_args[@]}"

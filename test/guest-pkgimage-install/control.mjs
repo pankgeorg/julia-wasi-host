@@ -14,7 +14,7 @@ const reason = Object.fromEntries(['OK', 'MAGIC', 'VERSION', 'TYPE', 'FLAGS', 'W
   'SIGNATURE', 'UNRESOLVED', 'FIXUP', 'OVERLAP', 'OVERFLOW', 'ROOT', 'UNAVAILABLE', 'BUSY', 'TABLE_FULL',
   'STACK', 'COMPILE', 'INSTANTIATE'].map((name, i) => [name, i]));
 const bits = Number(width), word = bits === 64 ? BigInt : Number;
-const read = file => readFileSync(new URL('../pkgimage-format/vectors/wasm' + bits + '/' + file, import.meta.url), 'utf8');
+const read = file => readFileSync(new URL('../unit/pkgimage-vectors/wasm' + bits + '/' + file, import.meta.url), 'utf8');
 const files = Object.fromEntries(read('golden.hex').trim().split('\n').map(line => {
   const [name, hex] = line.split(' ');
   return [name, Buffer.from(hex, 'hex')];

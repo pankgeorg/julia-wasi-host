@@ -12,7 +12,7 @@
 #   boot                      start under BOOT_COMPILE and evaluate 1 + 1
 #   probe EXPR...             evaluate and show each expression
 # The image is the seed of the IR-only build WASI_JULIA_PRODUCER, or the relocated image object
-# WASI_JIT_IMAGE, for example a staged image's with compiled code (guest-jit-image.sh);
+# WASI_JIT_IMAGE, for example a staged image's with compiled code (lib/jit-image.sh);
 # WASI_JIT_TAG names the output (default "tier").
 set -euo pipefail
 
@@ -34,7 +34,7 @@ node=${WASI_NODE:-node}
 out=$(realpath -m "$WASI_JIT_OUTPUT")
 tag=${WASI_JIT_TAG:-tier}
 dir=$out/$tag-wasm$width
-. "$here/../guest-jit-image.sh"
+. "$here/../lib/jit-image.sh"
 jit_image_args 0
 make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-tier WASI_FIXTURE_ARCH="wasm$width" \
     WASI_FIXTURE_DIR="$dir" WASI_NODE="$node" "${jit_args[@]}"

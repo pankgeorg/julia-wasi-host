@@ -1,6 +1,6 @@
 {
  "config": {
-  "module": "/fixtures64/signals.wasm",
+  "module": "/fixtures64/web-signals.wasm",
   "args": [
    "signals",
    "dispositions"

@@ -1,6 +1,6 @@
 {
  "config": {
-  "module": "/fixtures64/file-watch.wasm",
+  "module": "/fixtures64/uv-fs-event.wasm",
   "args": [
    "file-watch",
    "browser"

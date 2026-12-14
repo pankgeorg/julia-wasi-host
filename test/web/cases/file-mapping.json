@@ -1,6 +1,6 @@
 {
  "config": {
-  "module": "/fixtures64/file-mapping.wasm",
+  "module": "/fixtures64/web-file-mapping.wasm",
   "args": [
    "file-mapping"
   ],

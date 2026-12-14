@@ -41,7 +41,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 host=$(cd "$here/../.." && pwd)
 : "${WASI_JULIA_INPUTS:?Set WASI_JULIA_INPUTS to the runtime-codegen build directory}"
 : "${WASI_JIT_OUTPUT:?Set WASI_JIT_OUTPUT to the output directory}"
-. "$here/../guest-jit-image.sh"
+. "$here/../lib/jit-image.sh"
 jit_image_args 5
 if [[ -z ${WASI_JULIA_STDLIB:-} && -n ${jit_producer_dir:-} ]]; then
     WASI_JULIA_STDLIB=$jit_producer_dir/usr/share/julia/stdlib/v$(jit_setting JULIA_MAJOR_VERSION).$(jit_setting JULIA_MINOR_VERSION)

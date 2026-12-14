@@ -33,7 +33,7 @@ tree=${JULIA_SOURCE:?set JULIA_SOURCE to the Julia source directory}
 : "${WASI_JIT_OUTPUT:?Set WASI_JIT_OUTPUT to the output directory}"
 # The seed stage of the IR-only build WASI_JULIA_PRODUCER, unless WASI_JULIA_SEED_MODULE,
 # WASI_JULIA_SEED_HEAP, WASI_JULIA_IMAGE_TOOL and WASI_RUNTIME_LAYOUT give its parts.
-. "$here/../guest-jit-image.sh"
+. "$here/../lib/jit-image.sh"
 jit_seed_inputs
 node=${WASI_NODE:-node}
 out=$(realpath -m "$WASI_JIT_OUTPUT")

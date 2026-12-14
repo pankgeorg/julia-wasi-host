@@ -1,6 +1,6 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
-include(joinpath(@__DIR__, "..", "image-dispatch.jl"))
+include(joinpath(@__DIR__, "image-dispatch.jl"))
 
 const ensure_sample = ARGS == ["qualify"]
 function sample_work()

@@ -1,6 +1,6 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
-include(joinpath(@__DIR__, "..", "image-dispatch.jl"))
+include(joinpath(@__DIR__, "image-dispatch.jl"))
 
 struct Same <: Function
     depth::Int
