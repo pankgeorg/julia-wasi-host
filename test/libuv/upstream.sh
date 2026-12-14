@@ -63,14 +63,16 @@ for b in $(awk -F'\t' -v w="wasm$W" '$1 ~ /^file:/ && ($2 == "both" || $2 == w) 
 done
 
 : > "$OUT/results.txt"
-mkdir -p "$OUT/cwd"
-# The guest's /tmp holds the tests' sockets, whose host paths must fit a socket address.
+# The guest's /tmp holds the tests' sockets, and the tests connect to paths relative to their
+# working directory (test/fixtures/empty_file); both host paths must fit a socket address.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/uv.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
-if (( ${#tmp} + 16 > 107 )); then echo "TMPDIR is too long for socket paths: $tmp"; exit 1; fi
-ln -sfn "$SRC/test" "$OUT/cwd/test"
+cwd=$tmp/cwd
+if (( ${#cwd} + 25 > 107 )); then echo "TMPDIR is too long for socket paths: $tmp"; exit 1; fi
+mkdir "$cwd"
+ln -s "$SRC/test" "$cwd/test"
 host=("$NODE" "$HERE/../../run.mjs" --dir=/ --dir="$tmp::/tmp" --allow-processes --host-env)
-if ! (cd "$OUT/cwd" && "${host[@]}" "$OUT/libuv-tests.wasm") > "$OUT/list.txt"; then
+if ! (cd "$cwd" && "${host[@]}" "$OUT/libuv-tests.wasm") > "$OUT/list.txt"; then
   echo "listing the tests failed"; exit 1
 fi
 want=$(awk '$1 == "tests" {print $2}' "$EXPECTED")
@@ -82,7 +84,7 @@ while read -r name timeout <&3; do
   for p in "$tmp"/uv-test-sock{,2,3}; do
     [ -S "$p" ] && [ -O "$p" ] && rm -f "$p"
   done
-  (cd "$OUT/cwd" && timeout "$t" "${host[@]}" "$OUT/libuv-tests.wasm" "$name" < /dev/null > "../log-$name.txt" 2>&1)
+  (cd "$cwd" && timeout "$t" "${host[@]}" "$OUT/libuv-tests.wasm" "$name" < /dev/null > "$OUT/log-$name.txt" 2>&1)
   r=$?
   case $r in
     0) s=pass ;;
