@@ -55,4 +55,5 @@ A browser case is run alone with
 `test/web/run-web-checks.sh --case CASE worker|page [N]`, which reports each of
 N runs. Set INSTALLED_WEB_HOST=1 to serve the installed host modules.
 pkgimage-builder/check.mjs and pkgimage-service/check.mjs check the package
-image tools; see their README files.
+image tools; see their README files. test/INVENTORY.md says where the checks of
+the earlier runners went.

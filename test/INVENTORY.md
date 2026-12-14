@@ -15,7 +15,7 @@ and wasm64.
 | split image (all, --split-image) | unit: split image | |
 | zero-length pipe (all, --zero-length-pipe) | unit: zero-length pipe writes | |
 | ownership round trip, per width (all) | unit: ownership round trip 32, 64 | |
-| t1-loop (all) | libuv: uv-loop (each width) | its 10 "ok" lines are counted; exit status only before |
+| t1-loop (all) | libuv: uv-loop (each width) | its 9 "ok" lines are counted; exit status only before. Its uv_signal case is uv-signals' first |
 | t2-fs | libuv: uv-fs | 11 "ok" lines counted; exit status only before |
 | t3-tty on a pty, from files, from pipes | libuv: uv-tty ... | the pty run checks the raw read and the pass line; exit status only before |
 | t4-net | libuv: uv-net | 6 "ok" lines counted; exit status only before |
@@ -32,7 +32,7 @@ and wasm64.
 | t15-sockets | libuv: uv-sockets | |
 | t16-spawn-fds, with --self-spawn (all, --spawn-fds) | libuv: uv-spawn-fds ... | |
 | t17-signals, confined, head -n 1 (all, --signals) | libuv: uv-signals ... | the test's own process group replaces setsid |
-| t18-output | libuv: uv-output | |
+| t18-output | libuv: uv-output | the two-level case; the one-level cases are uv-child-output's |
 | child-output (all, --child-output) | libuv: uv-child-output | |
 | pipe-relay (all, --pipe-relay) | libuv: uv-pipe-relay | |
 | process-limits | libuv: uv-process-limits | |
@@ -42,10 +42,13 @@ and wasm64.
 | signal exit (--signal-exit) | core: signal exit | all 24 "ok" lines; at least 16 before |
 | GMP faults (--gmp-faults) | core: GMP faults | |
 | image foreign calls (--image-ffi) | core: foreign calls of an image's code (wasm64) | |
-| installed Julia signal exit (--signal-exit with INSTALL) | julia: signal exit of the installed command | |
+| installed Julia signal exit (--signal-exit with INSTALL) | julia: signal exit of the installed command | gains the observed SIGTERM case of signal-watch-term.jl |
 | REPL Ctrl-D (--julia, --repl-eof) | julia: REPL: Ctrl-D at the prompt after a result | |
 | stack checks (--stack) | julia: recursive calls and parsing on the command and task stacks | |
-| 14 Julia scripts (--julia) | julia: one test per script, same names | |
+| 14 Julia scripts (--julia) | julia: one test per script, same names | below |
+| signals.jl: signals to other processes, pipelines | libuv: uv-signals (EPERM for groups and every process, native and instance pipelines); uv-spawn (killing a child) | the Julia runtime's ignored set, SIGINT and a Julia writer's EPIPE stay |
+| spawn-fds.jl: the first six testsets | libuv: uv-spawn-fds (sparse slots, sockets, bytes already read, file positions, descriptors not passed on, environment), uv-spawn (PATH lookup, ENOENT) | "Julia child processes" stays |
+| signal-watch-term.jl | julia: signal exit of the installed command (raise, observed, SIGTERM) | |
 
 ## The browser suite (run-web-checks.sh, and the cases run alone)
 
