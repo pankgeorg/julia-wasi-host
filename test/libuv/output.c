@@ -1,11 +1,11 @@
 /* This file is a part of Julia. License is MIT: https://julialang.org/license */
 
-/* Large output from a child: a child writes megabytes in one write() to a
- * pipe its parent reads promptly, late or slowly, and the parent reads all
- * of it and sees the child exit 0. The pipe is one libuv creates for the
- * child, or the write end of a raw pipe given to the child as both stdout
- * and stderr; and the same again one level down, in a child whose own
- * output goes to a file.
+/* Large output one level down: a child whose own output goes to a file runs
+ * a grandchild that writes megabytes in one write() to the write end of a
+ * raw pipe given to it as both stdout and stderr; the child reads it
+ * promptly, late or slowly, reads all of it and sees the grandchild exit 0.
+ * child-output.c checks one level of large output, through pipes libuv
+ * creates and shared ones.
  *
  *   uv-output                 all checks (children are this module, argv[0])
  *   uv-output write N         writes N bytes to stdout and N to stderr,
@@ -174,39 +174,6 @@ static int child_main(int argc, char** argv) {
   return 2;
 }
 
-/* `write N` with stdout and stderr pipes libuv creates, read HOW here. */
-static void test_created_pipes(const char* how) {
-  char* argv[] = {(char*) self, "write", "2097152", NULL};
-  uv_stdio_container_t stdio[3];
-  static reader_t out, err;
-  kid_t k;
-
-  reader_init(&out, how);
-  reader_init(&err, how);
-  stdio[0].flags = UV_IGNORE;
-  stdio[1].flags = stdio[2].flags = UV_CREATE_PIPE | UV_WRITABLE_PIPE;
-  stdio[1].data.stream = (uv_stream_t*) &out.pipe;
-  stdio[2].data.stream = (uv_stream_t*) &err.pipe;
-  spawn(&k, argv, stdio);
-  reader_start(&out);
-  reader_start(&err);
-  run_until_done(how);
-  CHECK(k.exited);
-  CHECK_EQ(k.status, 0);
-  CHECK_EQ(out.total, 2097152);
-  CHECK_EQ(err.total, 2097152);
-  printf("ok 2 MiB each on stdout and stderr in one write, read %s\n", how);
-}
-
-static void test_raw_pipe(const char* how) {
-  kid_t k;
-  size_t total = raw_pipe_child("2097152", how, &k);
-  CHECK(k.exited);
-  CHECK_EQ(k.status, 0);
-  CHECK_EQ(total, 2 * 2097152);
-  printf("ok 4 MiB through one raw pipe as stdout and stderr, read %s\n", how);
-}
-
 /* The middle child's own output goes to a file, as a precompiling
  * process's does when its parent logs it. */
 static void test_chain(const char* how) {
@@ -251,10 +218,6 @@ int main(int argc, char** argv) {
   loop = uv_default_loop();
   if (argc > 1)
     return child_main(argc, argv);
-  for (int i = 0; i < 3; i++)
-    test_created_pipes(hows[i]);
-  for (int i = 0; i < 3; i++)
-    test_raw_pipe(hows[i]);
   for (int i = 0; i < 3; i++)
     test_chain(hows[i]);
   printf("pass uv-output (%d-bit pointers)\n", (int) (8 * sizeof(void*)));

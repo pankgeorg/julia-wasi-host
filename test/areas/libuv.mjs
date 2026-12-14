@@ -109,7 +109,7 @@ export default [
   w('uv-signals', { name: "uv-signals: the module's stdout read by head -n 1", timeout: 30,
     sh: `${run('uv-signals')} spam | head -n 1 > out.txt; echo "status \${PIPESTATUS[*]}"; echo "read $(cat out.txt)"`,
     expect: { lines: ['status 141 0', 'read y'] } }),
-  w('uv-output', { name: 'uv-output', timeout: 300, sh: run('uv-output'), expect: { okCount: 9 } }),
+  w('uv-output', { name: 'uv-output', timeout: 300, sh: run('uv-output'), expect: { okCount: 3 } }),
   w('uv-path-bytes', { name: 'uv-path-bytes: names that are not UTF-8', sh: `${run('uv-path-bytes', '--dir="$PWD"')} "$PWD"` }),
   w('uv-path-spawn-watch', { name: 'uv-path-spawn-watch: a child and a watch on a name that is not UTF-8', timeout: 60,
     sh: `${run('uv-path-spawn-watch', '--dir="$PWD" --allow-processes')} "$PWD"` }),
