@@ -1,6 +1,6 @@
 // This file is a part of Julia. License is MIT: https://julialang.org/license
 
-// Checks and measurements of the persistent mount (idbfs.mjs) without a
+// Checks of the persistent mount (idbfs.mjs) without a
 // module, run by idbfs-check.html in a dedicated worker (or in the page with
 // where=page). Each step is one page load; steps that verify what an earlier
 // one stored run on the same browser profile (serve.mjs --keep-profile).
@@ -10,12 +10,6 @@
 //                   stat field with the record; then checks the store's
 //                   other behaviours (lock, ENOSPC, clear, export)
 //   step=client     worker save and clear failures, and boot finalization (page)
-//   step=fill&files=N&bytes=B   a depot-like tree of N files, B bytes in all
-//   step=hydrate    a new page: the time to mount the store
-//   step=suspend    the cost of one IndexedDB round trip per operation, with
-//                   and without a JSPI suspension around it
-//   step=opfs       the same small-file workload on OPFS synchronous access
-//                   handles
 // Results are lines "RESULT {json}" in the log; status 0 if every check
 // passed.
 
@@ -347,161 +341,6 @@ async function stepVerify() {
 
 // A depot-like tree: N files of sizes spread around B/N, ten per
 // directory, with some links.
-async function stepFill() {
-  const files = Number(q.get('files')), total = Number(q.get('bytes'));
-  await deleteStore(STORE).catch(() => {});
-  const fs = new MemFS();
-  const m = await mountPersistent(fs, '/p', { name: STORE, quota: 1e12, durability: q.get('durability') ?? 'strict' });
-  const est0 = await navigator.storage.estimate();
-  const mean = total / files;
-  const t0 = performance.now();
-  let written = 0, firstDurable = null;
-  const pool = bytes(1 << 22, 9);
-  for (let i = 0; i < files; i++) {
-    const dir = `/p/packages/P${(i / 10) | 0}/src`;
-    if (i % 10 === 0) fs.mkdirSync(dir, { recursive: true });
-    const n = Math.max(1, Math.round(mean * (0.25 + 1.5 * ((i * 7919) % 1000) / 1000)));
-    const fd = fs.openSync(`${dir}/f${i}.jl`, 'w', 0o644);
-    for (let o = 0; o < n; o += pool.length) fs.writeSync(fd, pool, (i * 131) % 1024, Math.min(pool.length - 1024, n - o), o);
-    fs.closeSync(fd);
-    written += n;
-    if (i % 100 === 0) fs.symlinkSync(`f${i}.jl`, `${dir}/l${i}`);
-  }
-  const tWritten = performance.now();
-  await m.flush();
-  const tDurable = performance.now();
-  const est1 = await navigator.storage.estimate();
-  const st = m.stats();
-  await m.close();
-  result({ step, files, written, msWrite: Math.round(tWritten - t0), msUntilDurable: Math.round(tDurable - tWritten),
-    msTotal: Math.round(tDurable - t0), mbPerS: +(written / 1e6 / ((tDurable - t0) / 1000)).toFixed(1),
-    usageBefore: est0.usage, usageAfter: est1.usage, usageDelta: est1.usage - est0.usage, batches: st.batches,
-    storedBytes: st.written, contentBytes: st.bytes });
-}
-
-async function stepHydrate() {
-  const fs = new MemFS();
-  const t0 = performance.now();
-  const m = await mountPersistent(fs, '/p', { name: STORE });
-  const ms = performance.now() - t0;
-  const st = m.stats();
-  // A burst of small files and the delay until they are durable.
-  const burst = `/p/burst-${Date.now()}`;
-  fs.mkdirSync(burst);
-  const small = bytes(2000, 7);
-  const t1 = performance.now();
-  for (let i = 0; i < 5000; i++) {
-    const fd = fs.openSync(`${burst}/s${i}`, 'w');
-    fs.writeSync(fd, small, 0, 200 + (i % 1800));
-    fs.closeSync(fd);
-  }
-  const t2 = performance.now();
-  await m.flush();
-  const t3 = performance.now();
-  const est = await navigator.storage.estimate();
-  await m.close();
-  result({ step, persistent: st.persistent, reason: st.reason, msMount: Math.round(ms), times: st.times, files: st.files, bytes: st.bytes,
-    burst: { msWrite: Math.round(t2 - t1), msUntilDurable: Math.round(t3 - t2), batches: m.stats().batches },
-    usage: est.usage, memory: performance.memory ? { usedJSHeap: performance.memory.usedJSHeapSize } : null });
-  if (q.get('drop') === '1') await deleteStore(STORE);
-}
-
-// The cost per operation if each one waited for IndexedDB: N sequential
-// get and put transactions; then a JSPI suspension per call around an
-// already-resolved promise.
-async function stepSuspend() {
-  const N = 5000;
-  await deleteStore('suspend-probe').catch(() => {});
-  const db = await new Promise((resolve, reject) => {
-    const r = indexedDB.open('suspend-probe', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('s');
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
-  const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
-  let t = performance.now();
-  for (let i = 0; i < N; i++) {
-    const tx = db.transaction('s', 'readwrite');
-    await req(tx.objectStore('s').put(new Uint8Array(500), i));
-  }
-  const put = (performance.now() - t) / N;
-  t = performance.now();
-  for (let i = 0; i < N; i++) await req(db.transaction('s').objectStore('s').get(i));
-  const get = (performance.now() - t) / N;
-
-  // (module (import "h" "f" (func $f (result i32))) (func (export "run") (param i32) (result i32)
-  //   (local i32) (loop (local.set 1 (i32.add (local.get 1) (call $f)))
-  //     (br_if 0 (local.tee 0 (i32.sub (local.get 0) (i32.const 1))))) (local.get 1)))
-  const wasm = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 10, 2, 96, 0, 1, 127, 96, 1, 127, 1, 127, 2, 7, 1, 1, 104,
-    1, 102, 0, 0, 3, 2, 1, 1, 7, 7, 1, 3, 114, 117, 110, 0, 1, 10, 27, 1, 25, 1, 1, 127, 3, 64, 32, 1, 16, 0, 106, 33,
-    1, 32, 0, 65, 1, 107, 34, 0, 13, 0, 11, 32, 1, 11]);
-  const mod = await WebAssembly.compile(wasm);
-  let jspi = null, plain = null, jspiGet = null;
-  {
-    const inst = await WebAssembly.instantiate(mod, { h: { f: () => 1 } });
-    t = performance.now();
-    inst.exports.run(N * 100);
-    plain = (performance.now() - t) / (N * 100);
-  }
-  if (typeof WebAssembly.Suspending === 'function') {
-    const inst = await WebAssembly.instantiate(mod, { h: { f: new WebAssembly.Suspending(() => Promise.resolve(1)) } });
-    const run = WebAssembly.promising(inst.exports.run);
-    t = performance.now();
-    await run(N);
-    jspi = (performance.now() - t) / N;
-    let i = 0;
-    const read = async () => (await req(db.transaction('s').objectStore('s').get(i++))).length;
-    const io = await WebAssembly.instantiate(mod, { h: { f: new WebAssembly.Suspending(read) } });
-    t = performance.now();
-    check(await WebAssembly.promising(io.exports.run)(N) === N * 500, 'JSPI reads');
-    jspiGet = (performance.now() - t) / N;
-  }
-  db.close();
-  await deleteStore('suspend-probe');
-  result({ step, jspiGet, msPerPutTransaction: +put.toFixed(3), msPerGetTransaction: +get.toFixed(3),
-    msPerJspiSuspension: jspi === null ? null : +jspi.toFixed(4), msPerPlainImportCall: +plain.toFixed(6),
-    estimateFor5000Files: `${Math.round(5000 * 3 * get)} ms of reads + ${Math.round(5000 * put)} ms of writes if each open, write and close waited` });
-}
-
-// OPFS: 5000 small files created, written, flushed and closed through
-// synchronous access handles, then read back.
-async function stepOpfs() {
-  if (!inWorker) throw new Error('synchronous access handles need a worker');
-  const root = await navigator.storage.getDirectory();
-  await root.removeEntry('bench', { recursive: true }).catch(() => {});
-  const dir = await root.getDirectoryHandle('bench', { create: true });
-  const small = bytes(2000, 7);
-  const N = 5000;
-  let t = performance.now();
-  for (let i = 0; i < N; i++) {
-    const fh = await dir.getFileHandle(`s${i}`, { create: true });
-    const h = await fh.createSyncAccessHandle();
-    h.write(small.subarray(0, 200 + (i % 1800)), { at: 0 });
-    h.flush();
-    h.close();
-  }
-  const write = performance.now() - t;
-  t = performance.now();
-  let n = 0;
-  for (let i = 0; i < N; i++) {
-    const h = await (await dir.getFileHandle(`s${i}`)).createSyncAccessHandle();
-    const b = new Uint8Array(h.getSize());
-    n += h.read(b, { at: 0 });
-    h.close();
-  }
-  const read = performance.now() - t;
-  t = performance.now();
-  const h = await (await dir.getFileHandle('s0')).createSyncAccessHandle();
-  for (let i = 0; i < N; i++) h.write(small.subarray(0, 64), { at: (i * 64) % 4096 });
-  h.flush();
-  h.close();
-  const syncWrites = performance.now() - t;
-  await root.removeEntry('bench', { recursive: true });
-  result({ step, files: N, msCreateWriteFlushClose: Math.round(write), msOpenRead: Math.round(read), bytesRead: n,
-    msPerSyncWriteOnOpenHandle: +(syncWrites / N).toFixed(4) });
-}
-
-// A guest with one page of memory and an empty _start.
 async function stepClient() {
   const { connectStore } = await import('../../web-store.mjs');
   const { boot } = await import('../../web-run.mjs');
@@ -575,8 +414,7 @@ async function stepClient() {
 }
 
 async function main() {
-  const steps = { client: stepClient, write: stepWrite, verify: stepVerify, fill: stepFill, hydrate: stepHydrate,
-    suspend: stepSuspend, opfs: stepOpfs };
+  const steps = { client: stepClient, write: stepWrite, verify: stepVerify };
   try {
     await steps[step]();
     if (q.has('linger')) await new Promise((r) => setTimeout(r, 1000 * Number(q.get('linger'))));

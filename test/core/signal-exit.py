@@ -1,8 +1,6 @@
 # This file is a part of Julia. License is MIT: https://julialang.org/license
 
 import argparse
-import concurrent.futures
-import csv
 import os
 from pathlib import Path
 import re
@@ -79,17 +77,6 @@ def run_case(command, case, cwd, ready_limit=None):
             "time_after_ready": round(time.monotonic() - ready, 3) if ready is not None else "",
             "timeout": timed_out, "stderr": err.replace("\n", " | "),
         }
-
-
-def matrix():
-    for sender in ("external", "managed", "raise", "kill"):
-        for state in ("wait", "poll", "read", "foreign"):
-            for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT, signal.SIGPIPE,
-                        signal.SIGUSR1, signal.SIGUSR2):
-                yield sender, state, int(sig), 1, 1
-            for exit_on_int in (0, 1):
-                for count in (1, 5):
-                    yield sender, state, int(signal.SIGINT), exit_on_int, count
 
 
 def check_drain(command, cwd):
@@ -235,23 +222,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--julia", action="store_true")
     parser.add_argument("--cwd", type=Path)
-    parser.add_argument("--matrix", type=Path)
-    parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = [str(Path(arg).resolve()) if Path(arg).is_file() else arg for arg in args.command[1:]]
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    if args.matrix:
-        with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool, args.matrix.open("w") as out:
-            rows = pool.map(lambda case: run_case(command, case, args.cwd), matrix())
-            writer = None
-            for row in rows:
-                if writer is None:
-                    writer = csv.DictWriter(out, fieldnames=row)
-                    writer.writeheader()
-                writer.writerow(row)
-                out.flush()
-        return 0
     return check(command, args.julia, args.cwd)
 
 
