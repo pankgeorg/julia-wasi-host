@@ -9,9 +9,7 @@ lean=$(realpath "${3:?lean prefix}")
 mkdir "${4:?fresh output directory}"
 cd "$4"
 : "${NODE:?set NODE to Node 24}" "${BROWSER:?set BROWSER to Chromium}"
-export http_proxy=http://127.0.0.1:9
-export https_proxy=$http_proxy all_proxy=$http_proxy HTTP_PROXY=$http_proxy HTTPS_PROXY=$http_proxy ALL_PROXY=$http_proxy
-export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost JULIA_PKG_OFFLINE=true JULIA_PKG_SERVER=$http_proxy
+. "$here/../lib/offline.sh"
 unset JULIA_WASM_COMPILE_ALL JULIA_WASM_TIER_THRESHOLD JULIA_WASM_TIER_LOOPS
 ulimit -S -s 24576
 node=("$NODE" --stack-size=20480 --wasm-stack-switching-stack-size=20480)

@@ -7,10 +7,8 @@ exe=$(realpath "${1:?pass the prefix linked with main.c}")/bin/julia
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
-export http_proxy=http://127.0.0.1:9
-export https_proxy=$http_proxy all_proxy=$http_proxy HTTP_PROXY=$http_proxy HTTPS_PROXY=$http_proxy ALL_PROXY=$http_proxy
-export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
-export JULIA_PKG_OFFLINE=true JULIA_PKG_SERVER=$http_proxy JULIA_PKG_USE_CLI_GIT=false
+. "$here/../lib/offline.sh"
+export JULIA_PKG_USE_CLI_GIT=false
 export NODE=${NODE:-node}
 "$NODE" --version
 sha256sum "$exe.wasm" | tee runtime

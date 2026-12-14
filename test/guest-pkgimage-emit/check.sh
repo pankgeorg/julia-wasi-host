@@ -7,10 +7,7 @@ exe=$(realpath "${1:?pass the compiler-enabled prefix}")/bin/julia
 build=$(realpath "${2:?pass the matching WASI build directory}")
 mkdir "${3:?pass a fresh output directory}"
 cd "$3"
-export http_proxy=http://127.0.0.1:9
-export https_proxy=$http_proxy all_proxy=$http_proxy HTTP_PROXY=$http_proxy HTTPS_PROXY=$http_proxy ALL_PROXY=$http_proxy
-export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
-export JULIA_PKG_OFFLINE=true JULIA_PKG_SERVER=$http_proxy
+. "$here/../lib/offline.sh"
 export NODE=${NODE:-node}
 ulimit -S -s 24576
 node_args=(--stack-size=20480 --wasm-stack-switching-stack-size=20480)

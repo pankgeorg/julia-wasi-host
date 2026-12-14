@@ -8,10 +8,8 @@ layout=$(realpath "${2:?pass runtime-layout.txt}")
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
-export http_proxy=http://127.0.0.1:9
-export https_proxy=$http_proxy all_proxy=$http_proxy HTTP_PROXY=$http_proxy HTTPS_PROXY=$http_proxy ALL_PROXY=$http_proxy
-export no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
-export JULIA_PKG_OFFLINE=true JULIA_PKG_SERVER=$http_proxy JULIA_PKG_USE_CLI_GIT=false
+. "$here/../lib/offline.sh"
+export JULIA_PKG_USE_CLI_GIT=false
 export JULIA_DEPOT_PATH=$work/depot JULIA_LOAD_PATH=$work/sources:@stdlib
 export NODE=${NODE:-node}
 mkdir -p sources/PIProbe/src
