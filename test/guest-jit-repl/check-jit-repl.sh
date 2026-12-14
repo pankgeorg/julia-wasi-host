@@ -71,7 +71,7 @@ link() {
     local p dir version
     p=$(prefix "$1")
     dir=$out/$1-wasm$width
-    make -j4 -C "$(inputs "$1")/cli" wasm-fixture-jit-repl WASI_FIXTURE_ARCH="wasm$width" \
+    make -j4 -C "$(inputs "$1")/cli" wasm-fixture-jit-repl WASI_FIXTURE_ARCH="wasm$width" WASI_HOST_DIR="$here/../.." \
         WASI_FIXTURE_DIR="$dir" WASI_NODE="$node" "${jit_args[@]}"
     version=$(basename "$(realpath "$WASI_JULIA_STDLIB")")
     mkdir -p "$p/bin" "$p/share/julia/stdlib"

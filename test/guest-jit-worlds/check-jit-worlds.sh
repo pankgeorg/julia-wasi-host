@@ -20,7 +20,7 @@ out=$(realpath -m "$WASI_JIT_OUTPUT")
 link_fixture() {
     local dir=$1
     shift
-    make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-worlds \
+    make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-worlds WASI_HOST_DIR="$here/../.." \
         WASI_FIXTURE_ARCH="wasm$width" WASI_FIXTURE_DIR="$dir" WASI_NODE="$node" "$@"
     local wasm=$dir/jit-worlds.wasm
     printf '%s raw_bytes=%s gzip_bytes=%s\n' "$(basename "$wasm" .wasm)" "$(stat -c %s "$wasm")" \

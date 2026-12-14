@@ -64,7 +64,7 @@ toolchain=$(make -s --no-print-directory -C "$WASI_JULIA_INPUTS" print-WASI_TOOL
     END { for (n in sizes) if (n ~ /^(julia|jfptr)_img_add_loop_/) printf "image %s code_bytes=%d\n", n, sizes[n] }' | sort
 
 dir=$out/wasm$width
-make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-ffi WASI_FIXTURE_ARCH="wasm$width" WASI_FIXTURE_DIR="$dir" \
+make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-ffi WASI_FIXTURE_ARCH="wasm$width" WASI_FIXTURE_DIR="$dir" WASI_HOST_DIR="$here/../.." \
     WASI_NODE="$node" WASI_IMAGE_OBJECTS= WASI_IMAGE_MANIFEST="$manifest" WASI_JULIA_IMAGE="$WASI_JULIA_IMAGE_TOOL"
 wasm=$dir/jit-ffi.wasm
 printf 'jit-ffi raw_bytes=%s gzip_bytes=%s\n' "$(stat -c %s "$wasm")" "$(gzip -n -6 -c "$wasm" | wc -c)"

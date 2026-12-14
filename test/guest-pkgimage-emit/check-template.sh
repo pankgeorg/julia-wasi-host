@@ -6,6 +6,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 build=$(realpath "${1:?pass the compiler-enabled build directory}")
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
-make -s -j4 -C "$build/cli" wasm-fixture-jit-control WASI_FIXTURE_DIR="$out" \
+make -s -j4 -C "$build/cli" wasm-fixture-jit-control WASI_FIXTURE_DIR="$out" WASI_HOST_DIR="$here/../.." \
     fixture_control="$here" fixture_control_outputs="$out/control/control.o"
 "${NODE:-node}" "$here/../../run.mjs" --dir="$out" "$out/jit-control-fixed.wasm"

@@ -36,7 +36,7 @@ tag=${WASI_JIT_TAG:-tier}
 dir=$out/$tag-wasm$width
 . "$here/../lib/jit-image.sh"
 jit_image_args 0
-make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-tier WASI_FIXTURE_ARCH="wasm$width" \
+make -j4 -C "$WASI_JULIA_INPUTS/cli" wasm-fixture-jit-tier WASI_FIXTURE_ARCH="wasm$width" WASI_HOST_DIR="$here/../.." \
     WASI_FIXTURE_DIR="$dir" WASI_NODE="$node" "${jit_args[@]}"
 wasm=$out/$tag-$width.wasm
 ln -sfn "$tag-wasm$width/jit-tier.wasm" "$wasm"
