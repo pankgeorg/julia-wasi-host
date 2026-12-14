@@ -6,9 +6,11 @@
 // one (a path such as julia/mmap.jl); all run when none is given. A FILTER that
 // selects nothing is an error. A selected test whose needs are not met is reported
 // skipped, with what is missing. --list prints the selection and runs nothing.
+// WORK is a new directory under the system's temporary directory unless --work or
+// WORK names one; a new one is removed when every test passes.
 
 import { describe, test } from 'node:test';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,7 +25,7 @@ for (const arg of process.argv.slice(2)) {
   else if (arg.startsWith('-')) { console.error(`unknown option ${arg}`); process.exit(2); }
   else options.filters.push(arg);
 }
-options.work ??= resolve(process.env.WORK ?? join(tmpdir(), 'wasi-host-tests'));
+options.work ??= process.env.WORK && resolve(process.env.WORK);
 
 const areas = [];
 for (const file of readdirSync(join(TESTS, 'areas')).filter((f) => f.endsWith('.mjs')).sort()) {
@@ -70,6 +72,15 @@ if (options.list) {
   process.exit(0);
 }
 
+if (!options.work) {
+  options.work = mkdtempSync(join(tmpdir(), 'wasi-host-tests-'));
+  process.on('exit', (code) => {
+    if (code === 0 && !process.exitCode) rmSync(options.work, { recursive: true, force: true });
+    else console.error(`work directory, with every test's log: ${options.work}`);
+  });
+}
+// Bundles of an install's share/julia are made once per run, never taken from an earlier one.
+for (const f of ['julia-share.tar', 'jit-share.tar']) rmSync(join(options.work, f), { force: true });
 mkdirSync(join(options.work, 'logs'), { recursive: true });
 const broken = {};
 for (const width of options.widths) {

@@ -22,5 +22,6 @@ export default [
     expect: { lines: ['package sources, recipe, service and client agree'] } },
   { name: 'browser DNS', cmd: node('dns.mjs'), expect: { okCount: 42, lines: ['dns check: ok'] } },
   { name: 'browser loopback', cmd: node('loopback.mjs'), expect: { okCount: 85, lines: ['loopback check: ok'], lacks: [/^FAIL/m] } },
+  { name: 'the runner ends its commands when signalled', cmd: node('runner-signals.mjs'), expect: { okCount: 2 } },
   { name: 'browser cases expand', cmd: node('web-cases.mjs'), expect: { lacks: [/^not ok/m] } },
 ];

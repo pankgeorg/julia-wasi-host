@@ -11,9 +11,14 @@ a FILTER, its area is a FILTER, or its script names one (a path such as
 is given, and a FILTER that selects nothing is an error. `--list` prints the
 selected tests and, for those that will be skipped, what is missing. Tests at a
 memory width run once per width unless `--width` selects one. `--slow` adds the
-tests that take long. Each test runs in a directory of its own under
-`WORK/tests` (default: a directory under the system's temporary directory) with
-its output in `WORK/logs`.
+tests that take long.
+
+Each test runs in a directory of its own under `WORK/tests` with its output in
+`WORK/logs`. WORK is `--work=DIR`, or the WORK variable, or else a new directory
+under the system's temporary directory, removed when every test passed and
+printed when one did not. Each command runs in a process group of its own; on
+SIGINT, SIGTERM or SIGHUP the runner sends each group SIGTERM, then SIGKILL ten
+seconds later, and exits; a second signal ends them at once.
 
     ./check --list                 # what would run, and what would be skipped
     ./check unit                   # the host modules, without a Julia build

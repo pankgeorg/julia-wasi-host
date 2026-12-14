@@ -76,14 +76,43 @@ export function context(options, width, test) {
 
 export const slug = (s) => s.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-|-$/g, '');
 
+// The process groups execute() started that have not closed. On SIGINT, SIGTERM or
+// SIGHUP each is sent SIGTERM, so that a driver can end what it started in groups of
+// its own, then SIGKILL after GRACE seconds; this process then exits 128+N. A second
+// signal, or this process's exit, sends SIGKILL at once. No group outlives the runner.
+const groups = new Set();
+const GRACE = 10;
+const signalNumbers = { SIGHUP: 1, SIGINT: 2, SIGKILL: 9, SIGPIPE: 13, SIGTERM: 15 };
+const signalGroups = (sig) => { for (const g of groups) { try { process.kill(-g, sig); } catch {} } };
+let owned = false, ending = false;
+function own() {
+  owned = true;
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => {
+    const status = 128 + signalNumbers[sig];
+    if (ending) { signalGroups('SIGKILL'); process.exit(status); }
+    ending = true;
+    process.stderr.write(`${sig}: ending ${groups.size} running command(s)\n`);
+    signalGroups('SIGTERM');
+    const start = Date.now();
+    setInterval(() => {
+      if (groups.size && Date.now() - start < GRACE * 1000) return;
+      signalGroups('SIGKILL');
+      process.exit(status);
+    }, 100);
+  });
+  process.on('exit', () => signalGroups('SIGKILL'));
+}
+
 // Runs argv (or a bash script) in its own process group; the group is ended at the
 // deadline. Resolves to {status, output} with stdout and stderr in arrival order.
 export function execute(argv, { cwd, env: extra = {}, stdin, timeout = 120 } = {}) {
+  if (!owned) own();
   return new Promise((done) => {
     const input = stdin ? openSync(stdin, 'r') : 'ignore';
     const child = spawn(argv[0], argv.slice(1), {
       cwd, env: { ...env, ...extra }, detached: true, stdio: [input, 'pipe', 'pipe'],
     });
+    if (child.pid) groups.add(child.pid);
     const chunks = [];
     child.stdout.on('data', (d) => chunks.push(d));
     child.stderr.on('data', (d) => chunks.push(d));
@@ -94,9 +123,10 @@ export function execute(argv, { cwd, env: extra = {}, stdin, timeout = 120 } = {
     // What the command left in its group would hold its output open.
     child.on('exit', () => end('SIGKILL'));
     child.on('close', (code, signal) => {
+      groups.delete(child.pid);
       clearTimeout(timer);
       const output = Buffer.concat(chunks).toString('utf8');
-      const status = code ?? 128 + (signal ? { SIGHUP: 1, SIGINT: 2, SIGKILL: 9, SIGPIPE: 13, SIGTERM: 15 }[signal] ?? 0 : 0);
+      const status = code ?? 128 + (signal ? signalNumbers[signal] ?? 0 : 0);
       done({ status, output, timedOut });
     });
   });
