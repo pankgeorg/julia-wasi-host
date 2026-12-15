@@ -9,7 +9,11 @@
  },
  "steps": [
   {
-   "expect": "ok fs_event_start returned UV_ENOSYS",
+   "expect": "ok browser directory watch delivered rename and change",
+   "timeout": 60
+  },
+  {
+   "expect": "ok uv_close dropped queued and future events",
    "timeout": 60
   },
   {

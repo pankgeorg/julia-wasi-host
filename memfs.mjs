@@ -112,7 +112,7 @@ class Node {
     this.mountRoot = false;
     this.readOnly = false;
     this.containsReadOnly = false;
-    this.opens = 0;
+    this.opens = null;       // head of the open descriptor list for this inode
     this.temporaryLinks = 0;
   }
   get type() { return this.mode & S_IFMT; }
@@ -157,8 +157,9 @@ export class MemFS {
     this.dev = dev;
     this.nextIno = 1;
     this.mounts = new Map();  // device -> observer (mount())
-    this.files = new Map();   // descriptor -> {node, flags, pos}
+    this.files = new Map();   // descriptor -> open file record
     this.nextFd = 3;
+    this.watchCount = 0;
     this.root = this.makeDir(0o755);
     this.root.parent = this.root;
     this.root.nlink = 2;
@@ -201,7 +202,7 @@ export class MemFS {
     if (dir.readOnly) throw fail('EROFS', 'mount', path);
     if (node !== null) {
       if (node.type !== S_IFDIR || node.entries.size > 0 || node.mountRoot) throw fail('EBUSY', 'mount', path);
-      this.unlinkEntry(dir, name, node);
+      this.unlinkEntry(dir, name, node, { notify: false });
     }
     this.mounts.set(observer.dev, observer);
     root.mountRoot = true;
@@ -210,22 +211,51 @@ export class MemFS {
     root.nlink += 2;
     dir.nlink++;
     dir.touch();
-    this.changed(dir);
+    this.changed(dir, 0);
+    if (node) this.notify(node, 1);
+    this.notify(dir, 1, name);
     return root;
   }
-  changed(node, event = 2) {
+  changed(node, event = 2, entry) {
     if (node.dev !== this.dev) this.mounts.get(node.dev).changed(node);
-    if (event) this.notify(node, event);
+    if (event && this.watchCount) {
+      if (entry?.name != null) this.notify(entry.dir, event, entry.name);
+      this.notify(node, event);
+    }
   }
-  notify(node, event) {
-    if (node.watchers) for (const f of node.watchers) f(event);
+  notify(node, event, name = null) {
+    const watchers = node.watchers;
+    if (!watchers) return;
+    for (const f of [...watchers]) {
+      if (watchers.has(f)) f(event, name);
+    }
+  }
+  watchNode(node, f) {
+    const watchers = (node.watchers ??= new Set());
+    watchers.add(f);
+    this.watchCount++;
+    return { close: () => {
+      if (!watchers.delete(f)) return false;
+      this.watchCount--;
+      if (!watchers.size) node.watchers = undefined;
+      return true;
+    } };
   }
   watchFile(path, f) {
     const node = this.node(path, true, 'watch');
     if (node.type !== S_IFREG) throw fail('ENOSYS', 'watch', path);
-    node.watchers ??= new Set();
-    node.watchers.add(f);
-    return { close: () => node.watchers.delete(f) };
+    return this.watchNode(node, (event) => f(event));
+  }
+  watchPath(path, f) {
+    const { node } = this.walk(path, true, 'watch');
+    if (node === null) throw fail('ENOENT', 'watch', path);
+    if (node.type === S_IFREG) {
+      const text = typeof path === 'string' ? byteText(path) : byteString(path);
+      const name = text.slice(text.lastIndexOf('/') + 1);
+      return this.watchNode(node, (event) => f(event, name));
+    }
+    if (node.type !== S_IFDIR) throw fail('ENOSYS', 'watch', path);
+    return this.watchNode(node, (event, name) => f(event, name));
   }
   release(node) {
     if (node.dev !== this.dev && !node.nlink && !node.opens && node.type === S_IFREG)
@@ -284,11 +314,12 @@ export class MemFS {
       dir = node;
     }
   }
-  node(path, follow, call) {
-    const { node } = this.walk(path, follow, call);
-    if (node === null) throw fail('ENOENT', call, path);
-    return node;
+  entry(path, follow, call) {
+    const entry = this.walk(path, follow, call);
+    if (entry.node === null) throw fail('ENOENT', call, path);
+    return entry;
   }
+  node(path, follow, call) { return this.entry(path, follow, call).node; }
   file(fd, call) {
     const f = this.files.get(fd);
     if (f === undefined) throw fail('EBADF', call);
@@ -323,40 +354,51 @@ export class MemFS {
         for (const child of current.entries.values()) pending.push(child);
     }
   }
-  link(dir, name, node, moving = false) {
+  link(dir, name, node, notify = true) {
     if (dir.readOnly || node.readOnly) throw fail('EROFS', 'link');
     dir.entries.set(name, node);
     node.nlink++;
     if (node.type === S_IFDIR) { node.parent = dir; node.nlink++; dir.nlink++; }
     dir.touch();
-    this.changed(dir);
+    this.changed(dir, 0);
     if (dir.temporary) this.temporaryLink(node, 1);
-    this.changed(node, moving ? 0 : 2);
+    this.changed(node, notify ? 2 : 0);
+    if (notify) this.notify(dir, 1, name);
   }
-  unlinkEntry(dir, name, node, { moving = false, notify = true } = {}) {
+  unlinkEntry(dir, name, node, { moveTo = null, notify = true } = {}) {
     if (dir.readOnly || node.readOnly) throw fail('EROFS', 'unlink');
     dir.entries.delete(name);
+    // An open descriptor follows its entry across rename and loses it on unlink.
+    for (let f = node.opens; f; f = f.next) {
+      if (f.dir !== dir || f.name !== name) continue;
+      f.dir = moveTo?.dir ?? null;
+      f.name = moveTo?.name ?? null;
+    }
     node.nlink--;
     if (node.type === S_IFDIR) { node.nlink--; dir.nlink--; }
     node.ctime = nowNs();
     dir.touch();
-    this.changed(dir);
+    this.changed(dir, 0);
     if (dir.temporary) this.temporaryLink(node, -1);
     this.changed(node, notify ? 1 : 0);
-    if (!moving) this.release(node);
+    if (!moveTo) this.release(node);
+    if (notify) this.notify(dir, 1, name);
   }
 
   // Files.
   openSync(path, flags = 0, mode = 0o666) {
     if (typeof flags === 'string') flags = { r: C.O_RDONLY, 'r+': C.O_RDWR, w: C.O_WRONLY | C.O_CREAT | C.O_TRUNC, a: C.O_WRONLY | C.O_CREAT | C.O_APPEND }[flags];
-    const { dir, name, node: found } = this.walk(path, (flags & C.O_NOFOLLOW) === 0, 'open');
-    let node = found;
+    const entry = this.walk(path, (flags & C.O_NOFOLLOW) === 0, 'open');
+    const { dir, name } = entry;
+    let node = entry.node;
+    let event = 0;
     if (node === null) {
       if (!(flags & C.O_CREAT)) throw fail('ENOENT', 'open', path);
       if (flags & C.O_DIRECTORY) throw fail('EINVAL', 'open', path);
       if (name === null) throw fail('EISDIR', 'open', path);
       node = new Node(this, S_IFREG | (mode & 0o7777 & ~this.umask), dir.dev);
-      this.link(dir, name, node);
+      this.link(dir, name, node, false);
+      event = 1;
     } else {
       if ((flags & C.O_CREAT) && (flags & C.O_EXCL)) throw fail('EEXIST', 'open', path);
       if (node.type === S_IFLNK) throw fail('ELOOP', 'open', path);
@@ -367,23 +409,33 @@ export class MemFS {
       if ((flags & C.O_TRUNC) && writes && node.type === S_IFREG) {
         this.setLength(node, 0);
         node.touch();
-        this.changed(node);
+        event = 2;
       }
     }
-    return this.openNode(node, flags);
+    const fd = this.openNode(node, flags, dir, name);
+    try {
+      if (event === 1) this.notify(dir, event, name);
+      if (event === 2) this.changed(node, event, entry);
+    } catch (e) {
+      this.closeSync(fd);
+      throw e;
+    }
+    return fd;
   }
-  openNode(node, flags) {
+  openNode(node, flags, dir, name) {
     const fd = this.nextFd++;
-    node.opens++;
     const replacing = node.dev !== this.dev && (flags & C.O_TRUNC) && (flags & 3) !== C.O_RDONLY;
     if (replacing) this.mounts.get(node.dev).replacing(1);
-    this.files.set(fd, { node, flags, replacing, pos: 0 });
+    const file = { node, dir, name, flags, replacing, pos: 0, prev: null, next: node.opens };
+    if (file.next) file.next.prev = file;
+    node.opens = file;
+    this.files.set(fd, file);
     return fd;
   }
   openDirectorySync(fd, flags) {
-    const { node } = this.file(fd, 'open');
+    const { node, dir, name } = this.file(fd, 'open');
     if (node.type !== S_IFDIR) throw fail('ENOTDIR', 'open');
-    return this.openNode(node, flags);
+    return this.openNode(node, flags, dir, name);
   }
   directoryPathSync(fd, parent) {
     let { node } = this.file(fd, 'cwd');
@@ -399,10 +451,13 @@ export class MemFS {
     return '/' + names.reverse().join('/');
   }
   closeSync(fd) {
-    const { node, flags, replacing } = this.file(fd, 'close');
+    const file = this.file(fd, 'close');
+    const { node, flags, replacing, prev, next } = file;
     if (replacing) this.mounts.get(node.dev).replacing(-1);
     this.files.delete(fd);
-    node.opens--;
+    if (prev) prev.next = next;
+    else node.opens = next;
+    if (next) next.prev = prev;
     this.release(node);
     if (node.dev !== this.dev && (flags & 3) !== C.O_RDONLY) this.mounts.get(node.dev).checkpoint();
   }
@@ -435,7 +490,7 @@ export class MemFS {
     if (pos === null || pos === undefined || (f.flags & C.O_APPEND)) f.pos = at + len;
     node.touch();
     if (node.dev !== this.dev) this.mounts.get(node.dev).wrote(node, at, at + len);
-    this.changed(node);
+    this.changed(node, 2, f);
     return len;
   }
   ftruncateSync(fd, len = 0) {
@@ -443,7 +498,7 @@ export class MemFS {
     if (f.node.type !== S_IFREG || (f.flags & 3) === C.O_RDONLY) throw fail('EINVAL', 'ftruncate');
     this.setLength(f.node, Number(len));
     f.node.touch();
-    this.changed(f.node);
+    this.changed(f.node, 2, f);
   }
   // Asks the node's mount, if any, to make the file durable; this does not
   // wait for it.
@@ -483,36 +538,39 @@ export class MemFS {
   }
 
   // Modes, owners and times.
-  chmod(n, mode) {
+  chmod(entry, mode) {
+    const n = entry.node;
     if (n.readOnly) throw fail('EROFS', 'chmod');
     n.mode = (n.mode & S_IFMT) | (mode & 0o7777);
     n.ctime = nowNs();
-    this.changed(n);
+    this.changed(n, 2, entry);
   }
-  chmodSync(path, mode) { this.chmod(this.node(path, true, 'chmod'), mode); }
-  lchmodSync(path, mode) { this.chmod(this.node(path, false, 'lchmod'), mode); }
-  fchmodSync(fd, mode) { this.chmod(this.file(fd, 'fchmod').node, mode); }
-  chown(n, uid, gid, call, path) {
+  chmodSync(path, mode) { this.chmod(this.entry(path, true, 'chmod'), mode); }
+  lchmodSync(path, mode) { this.chmod(this.entry(path, false, 'lchmod'), mode); }
+  fchmodSync(fd, mode) { this.chmod(this.file(fd, 'fchmod'), mode); }
+  chown(entry, uid, gid, call, path) {
+    const n = entry.node;
     if (n.readOnly) throw fail('EROFS', call, path);
     if (this.uid !== 0 && ((uid !== -1 && uid !== this.uid) || (gid !== -1 && gid !== this.gid))) throw fail('EPERM', call, path);
     if (uid !== -1) n.uid = uid;
     if (gid !== -1) n.gid = gid;
     n.ctime = nowNs();
-    this.changed(n);
+    this.changed(n, 2, entry);
   }
-  chownSync(path, uid, gid) { this.chown(this.node(path, true, 'chown'), uid, gid, 'chown', path); }
-  lchownSync(path, uid, gid) { this.chown(this.node(path, false, 'lchown'), uid, gid, 'lchown', path); }
-  fchownSync(fd, uid, gid) { this.chown(this.file(fd, 'fchown').node, uid, gid, 'fchown'); }
-  utimes(n, atime, mtime) {
+  chownSync(path, uid, gid) { this.chown(this.entry(path, true, 'chown'), uid, gid, 'chown', path); }
+  lchownSync(path, uid, gid) { this.chown(this.entry(path, false, 'lchown'), uid, gid, 'lchown', path); }
+  fchownSync(fd, uid, gid) { this.chown(this.file(fd, 'fchown'), uid, gid, 'fchown'); }
+  utimes(entry, atime, mtime) {
+    const n = entry.node;
     if (n.readOnly) throw fail('EROFS', 'utimes');
     n.atime = toNs(atime);
     n.mtime = toNs(mtime);
     n.ctime = nowNs();
-    this.changed(n);
+    this.changed(n, 2, entry);
   }
-  utimesSync(path, atime, mtime) { this.utimes(this.node(path, true, 'utime'), atime, mtime); }
-  lutimesSync(path, atime, mtime) { this.utimes(this.node(path, false, 'lutime'), atime, mtime); }
-  futimesSync(fd, atime, mtime) { this.utimes(this.file(fd, 'futime').node, atime, mtime); }
+  utimesSync(path, atime, mtime) { this.utimes(this.entry(path, true, 'utime'), atime, mtime); }
+  lutimesSync(path, atime, mtime) { this.utimes(this.entry(path, false, 'lutime'), atime, mtime); }
+  futimesSync(fd, atime, mtime) { this.utimes(this.file(fd, 'futime'), atime, mtime); }
 
   // Directories and names.
   readdirSync(path, o = {}) {
@@ -599,12 +657,14 @@ export class MemFS {
       } else if (a.node.type === S_IFDIR) throw fail('ENOTDIR', 'rename', to);
       this.unlinkEntry(b.dir, b.name, b.node, { notify: false });
     }
-    this.unlinkEntry(a.dir, a.name, a.node, { moving: true, notify: false });
+    this.unlinkEntry(a.dir, a.name, a.node, { moveTo: b, notify: false });
     a.node.ctime = nowNs();
-    this.link(b.dir, b.name, a.node, true);
+    this.link(b.dir, b.name, a.node, false);
     // A watcher can synchronously checkpoint both directories.
     if (b.node) this.notify(b.node, 1);
     this.notify(a.node, 1);
+    this.notify(a.dir, 1, a.name);
+    this.notify(b.dir, 1, b.name);
   }
 
   // Bundle members cannot replace mounted names or traverse a saved link.

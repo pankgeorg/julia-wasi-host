@@ -18,7 +18,7 @@
 //   kill              ESRCH: there is no other process (EPERM without
 //                     process authority; a signal to the module's own pid
 //                     never reaches the host; uv.mjs)
-//   watch             individual regular files, nonrecursive
+//   watch             regular files and directory entries, nonrecursive
 //   cpuNs             the time since the module started (no CPU time on the
 //                     web platform)
 //   sysinfo           total memory navigator.deviceMemory GiB, else 4 GiB;
@@ -311,9 +311,15 @@ export function webSystem({ fs, terminal = null, stdout = () => {}, stderr = () 
     },
     resetTerminal() { raw = false; },
     watch(path, recursive, cb) {
-      if (recursive || !fs.watchFile) return -E.NOSYS;
-      const name = stringBytes(path.slice(path.lastIndexOf('/') + 1));
-      try { return fs.watchFile(stringBytes(path), (bits) => cb(0, bits, name)); }
+      if (recursive) return -E.NOSYS;
+      try {
+        const bytes = stringBytes(path);
+        if (fs.watchPath)
+          return fs.watchPath(bytes, (bits, name) => cb(0, bits, name === null ? null : stringBytes(name)));
+        if (!fs.watchFile) return -E.NOSYS;
+        const name = stringBytes(path.slice(path.lastIndexOf('/') + 1));
+        return fs.watchFile(bytes, (bits) => cb(0, bits, name));
+      }
       catch (e) { return -errnoOf(e); }
     },
     sysinfo() {
